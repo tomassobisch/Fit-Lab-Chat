@@ -21,6 +21,8 @@ const FD = 20; // fondo del piso (z)
 const WALL_H = 3.2;
 const NEON = 0xccff00;
 const LOGO_URL = '/logo-tjfitlab.png';
+const SOBTOM_LOGO_URL = '/logo-sobtom.png';
+const SOBTOM_BANNER_URL = '/sobtom-banner.jpg';
 const MODERATOR = 'strategist';
 const ISO_PITCH = Math.atan(1 / Math.SQRT2) * 0.95; // ~34°, vista isométrica clásica
 const CHAR_SCALE = 1.28; // personajes más grandes y legibles
@@ -87,11 +89,13 @@ const DEPTS: Dept[] = [
   { name: 'MARKETING & CONTENIDO', short: 'Marketing', color: 0xec4899, match: a => /marketing|community|insta|reel|guion|edit|contenido|growth/i.test(`${a.nickname} ${a.rol}`) },
   { name: 'TECNOLOGÍA & DATOS', short: 'Tech & Datos', color: 0x06b6d4, match: a => /program|software|dev|datos|ingenier/i.test(`${a.nickname} ${a.rol}`) || a.nickname.toLowerCase() === 'data' },
   { name: 'RENDIMIENTO DEPORTIVO', short: 'Rendimiento', color: 0xf97316, match: a => /deport|fitness|rendimiento|actividad f/i.test(`${a.nickname} ${a.rol} ${a.nombre}`) },
-  { name: 'NEGOCIO · ESTRATEGIA · LEGAL', short: 'Negocio', color: 0x8b5cf6, match: () => true }
+  { name: 'NEGOCIO · ESTRATEGIA · LEGAL', short: 'Negocio', color: 0x8b5cf6, match: a => /legal|estrateg|financ|operaci|proyect|compliance/i.test(`${a.nickname} ${a.rol} ${a.nombre}`) },
+  { name: 'SOBTOM · STARTUP IA & NEGOCIOS', short: 'Sobtom', color: 0x3d5afe, match: a => /sobtom|sobisch|ia negocios|agencia ia|startup ia/i.test(`${a.nickname} ${a.rol} ${a.nombre} ${a.skills || ''}`) }
 ];
 const deptIndexFor = (a: Agente) => {
-  for (let i = 0; i < DEPTS.length; i++) if (DEPTS[i].match(a)) return i;
-  return DEPTS.length - 1;
+  if (/sobtom|sobisch|ia negocios|agencia ia|startup ia/i.test(`${a.nickname} ${a.rol} ${a.nombre} ${a.skills || ''}`)) return 5;
+  for (let i = 0; i < DEPTS.length - 1; i++) if (DEPTS[i].match(a)) return i;
+  return 4;
 };
 
 // --- Utilidades ---
@@ -386,6 +390,8 @@ export const Office3D: React.FC<Props> = ({ agentes, mensajes, typingNickname, i
     const postCam = new THREE.Camera();
     const loader = new THREE.TextureLoader();
     const logoTex = loader.load(LOGO_URL, t => { t.colorSpace = THREE.SRGBColorSpace; });
+    const sobtomLogoTex = loader.load(SOBTOM_LOGO_URL, t => { t.colorSpace = THREE.SRGBColorSpace; });
+    const sobtomBannerTex = loader.load(SOBTOM_BANNER_URL, t => { t.colorSpace = THREE.SRGBColorSpace; });
     const winTex = windowTexture();
 
     // --- Luces de día ---
@@ -644,7 +650,7 @@ export const Office3D: React.FC<Props> = ({ agentes, mensajes, typingNickname, i
     const deptAgents = DEPTS.map((_, i) => agentes.filter(a => deptIndexFor(a) === i));
     const POD_Z = 3.8;
     const podX = (f: number, i: number) => {
-      const n = Math.max(deptAgents[f].length, 1);
+      const n = Math.max(deptAgents[f].length, 2);
       const spacing = Math.min(5.6, (FW - 8) / n);
       return (i - (n - 1) / 2) * spacing + 1.5;
     };
@@ -652,17 +658,23 @@ export const Office3D: React.FC<Props> = ({ agentes, mensajes, typingNickname, i
     for (let f = 1; f < DEPTS.length; f++) {
       const accent = DEPTS[f].color;
       const n = deptAgents[f].length;
-      if (n) {
-        const x0 = podX(f, 0) - 3, x1 = podX(f, n - 1) + 3, z0 = POD_Z - 2.9, z1 = POD_Z + 1.6;
-        const carpet = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshLambertMaterial({ map: carpetTexture(accent, x1 - x0, z1 - z0) }));
-        carpet.rotation.x = -Math.PI / 2; carpet.position.set((x0 + x1) / 2, 0.011, (z0 + z1) / 2); carpet.receiveShadow = true;
-        addTo(f, carpet, box(x1 - x0 + 0.06, 0.025, 0.06, mat(accent), (x0 + x1) / 2, 0.012, z0, false));
-      }
+      const podsCount = Math.max(n, 2);
+      const x0 = podX(f, 0) - 3, x1 = podX(f, podsCount - 1) + 3, z0 = POD_Z - 2.9, z1 = POD_Z + 1.6;
+      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshLambertMaterial({ map: carpetTexture(accent, x1 - x0, z1 - z0) }));
+      carpet.rotation.x = -Math.PI / 2; carpet.position.set((x0 + x1) / 2, 0.011, (z0 + z1) / 2); carpet.receiveShadow = true;
+      addTo(f, carpet, box(x1 - x0 + 0.06, 0.025, 0.06, mat(accent), (x0 + x1) / 2, 0.012, z0, false));
+
       const accHex = '#' + new THREE.Color(accent).getHexString();
-      posterAt(f, -6.2, 1.9, halfD - 0.16, Math.PI, posterTexture(f === 3 ? 'kettle' : 'dumbbell', accHex), 0.9, 1.15);
-      posterAt(f, -4.8, 1.9, halfD - 0.16, Math.PI, posterTexture(f === 1 ? 'run' : 'hybrid', accHex), 0.9, 1.15);
-      posterAt(f, halfW - 0.16, 1.9, -6, -Math.PI / 2, logoTex, 1.1, 1.1);
-      deptAgents[f].forEach((_, i) => {
+      if (f === 5) {
+        posterAt(f, -5.8, 1.9, halfD - 0.16, Math.PI, sobtomBannerTex, 3.2, 1.05);
+        posterAt(f, -1.8, 1.9, halfD - 0.16, Math.PI, sobtomLogoTex, 1.0, 1.0);
+      } else {
+        posterAt(f, -6.2, 1.9, halfD - 0.16, Math.PI, posterTexture(f === 3 ? 'kettle' : 'dumbbell', accHex), 0.9, 1.15);
+        posterAt(f, -4.8, 1.9, halfD - 0.16, Math.PI, posterTexture(f === 1 ? 'run' : 'hybrid', accHex), 0.9, 1.15);
+      }
+      posterAt(f, halfW - 0.16, 1.9, -6, -Math.PI / 2, f === 5 ? sobtomLogoTex : logoTex, 1.1, 1.1);
+
+      for (let i = 0; i < podsCount; i++) {
         const px = podX(f, i);
         // Cubículo: mampara trasera + laterales, escritorio, silla y papelera
         partitionAt(f, px, POD_Z + 1.5, 5.0, 0.12);
@@ -674,8 +686,7 @@ export const Office3D: React.FC<Props> = ({ agentes, mensajes, typingNickname, i
         // Tablón con notas en la mampara
         addTo(f, box(0.7, 0.45, 0.02, mat(0xfef3c7), px - 1.2, 1.05, POD_Z + 1.43, false), box(0.15, 0.15, 0.01, flat(0xfde047), px - 1.4, 1.1, POD_Z + 1.42, false), box(0.15, 0.15, 0.01, flat(0xf9a8d4), px - 1.05, 1.0, POD_Z + 1.42, false));
         addTo(f, box(4.9, 0.05, 0.14, flat(accent), px, 1.62, POD_Z + 1.5, false));
-      });
-      if (n === 0) partitionAt(f, 1.5, POD_Z + 1.5, 5, 0.12);
+      }
 
       // Zona lounge (sofá, alfombra, mesita) — como en las oficinas pixel art clásicas
       rugAt(f, -8.6, -5.6, 4.4, 3.2);
@@ -723,6 +734,61 @@ export const Office3D: React.FC<Props> = ({ agentes, mensajes, typingNickname, i
         posterAt(f, 4.2, 1.4, -8.85, 0, chartTex, 1.6, 1.1);
         collide(f, box(2.0, 0.08, 1.1, mat(C.desk), 4.2, 0.78, -6.6));
         addTo(f, box(0.08, 0.74, 0.9, mat(C.deskLeg), 3.3, 0.38, -6.6), box(0.08, 0.74, 0.9, mat(C.deskLeg), 5.1, 0.38, -6.6), box(0.4, 0.02, 0.3, mat(C.paper), 4.0, 0.83, -6.6, false));
+      }
+      if (f === 5) { // SOBTOM: Startup de IA & Automatizaciones para Negocios
+        // 1. Cluster de Servidores de IA con LEDs azul y naranja de la marca
+        for (let i = 0; i < 2; i++) {
+          const sx = 2.8 + i * 1.3;
+          collide(f, box(1.0, 2.3, 0.9, mat(0x111827), sx, 1.15, -8.3));
+          addTo(f, box(0.92, 2.1, 0.04, new THREE.MeshLambertMaterial({ color: 0x1e293b, transparent: true, opacity: 0.6 }), sx, 1.15, -7.82, false));
+          for (let l = 0; l < 7; l++) {
+            const ledCol = l % 3 === 0 ? 0xff7a00 : 0x3d5afe;
+            addTo(f, box(0.75, 0.05, 0.02, flat(ledCol), sx, 0.35 + l * 0.26, -7.8, false));
+            addTo(f, box(0.04, 0.04, 0.02, flat(0x22c55e), sx + 0.35, 0.35 + l * 0.26, -7.8, false));
+          }
+        }
+        bin(f, 5.8, -8.4);
+
+        // 2. Gran mural de Arquitectura de IA y flujos n8n / LLM
+        const aiFlowTex = canvasTexture(256, 128, g => {
+          g.fillStyle = '#0b0f19'; g.fillRect(0, 0, 256, 128);
+          g.fillStyle = '#3d5afe'; g.fillRect(10, 12, 66, 30);
+          g.fillStyle = '#ffffff'; g.font = 'bold 9px monospace'; g.fillText('PROMPT / LLM', 13, 30);
+          g.fillStyle = '#ff7a00'; g.fillRect(96, 12, 66, 30);
+          g.fillStyle = '#ffffff'; g.fillText('AGENTS n8n', 101, 30);
+          g.fillStyle = '#22c55e'; g.fillRect(182, 12, 64, 30);
+          g.fillStyle = '#ffffff'; g.fillText('CLIENT CRM', 188, 30);
+          g.strokeStyle = '#60a5fa'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(76, 27); g.lineTo(96, 27); g.stroke();
+          g.beginPath(); g.moveTo(162, 27); g.lineTo(182, 27); g.stroke();
+          g.fillStyle = '#94a3b8'; g.font = '8px monospace';
+          g.fillText('SOBTOM · SISTEMA MULTI-AGENTE', 12, 65);
+          g.fillStyle = '#38bdf8'; g.fillText('> RAG & Modelos IA: OK', 12, 85);
+          g.fillStyle = '#a3e635'; g.fillText('> 2026 AI Workflows: OK', 12, 105);
+          g.fillStyle = '#ff7a00'; g.fillText('> Tomás Sobisch Agency Core', 12, 120);
+        });
+        posterAt(f, 4.2, 1.4, -8.85, 0, aiFlowTex, 2.0, 1.1);
+
+        // 3. Mesa alta de brainstorming / startup coffee bar
+        collide(f, box(2.4, 0.08, 1.0, mat(C.desk), -2.2, 0.95, -7.5));
+        addTo(f,
+          box(0.08, 0.9, 0.8, mat(C.deskLeg), -3.2, 0.45, -7.5),
+          box(0.08, 0.9, 0.8, mat(C.deskLeg), -1.2, 0.45, -7.5),
+          box(0.35, 0.4, 0.35, mat(0x111827), -3.1, 1.2, -7.5),
+          box(0.12, 0.15, 0.06, mat(0x9ca3af), -3.1, 1.25, -7.3, false),
+          box(0.1, 0.12, 0.1, flat(0x3d5afe), -2.6, 1.03, -7.4, false),
+          box(0.1, 0.12, 0.1, flat(0xff7a00), -2.4, 1.03, -7.5, false),
+          box(0.42, 0.02, 0.3, mat(0xd1d5db), -1.8, 0.98, -7.4),
+          box(0.42, 0.28, 0.02, flat(0x3d5afe), -1.8, 1.13, -7.54, false)
+        );
+
+        // 4. Pedestal con logo tridimensional de Sobtom
+        const sobtomPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.35, 24), mat(0x1f2937));
+        sobtomPedestal.position.set(-8.8, 0.18, 0.5);
+        const sobtomDisk = new THREE.Mesh(new THREE.CircleGeometry(0.68, 24), new THREE.MeshBasicMaterial({ map: sobtomLogoTex }));
+        sobtomDisk.rotation.x = -Math.PI / 2;
+        sobtomDisk.position.set(-8.8, 0.36, 0.5);
+        addTo(f, sobtomPedestal, sobtomDisk);
       }
     }
 
@@ -1264,10 +1330,10 @@ export const Office3D: React.FC<Props> = ({ agentes, mensajes, typingNickname, i
       {/* Selector de pisos */}
       <div className="absolute top-3 left-3 w-[200px] rounded-lg bg-white/95 border-2 border-[#1f2937] shadow-[4px_4px_0_rgba(31,41,55,0.25)] p-2 space-y-1 font-mono">
         <div className="flex items-center gap-2 px-1 pb-1.5 border-b-2 border-[#1f2937]/10">
-          <img src={LOGO_URL} alt="TJ FitLab" className="w-7 h-7 rounded" />
+          <img src={floor === 5 ? SOBTOM_LOGO_URL : LOGO_URL} alt="HQ" className="w-7 h-7 rounded object-cover" />
           <div className="leading-tight">
-            <p className="text-[11px] text-[#1f2937]" style={{ fontFamily: "'Silkscreen', monospace", fontWeight: 700 }}>TJ FITLAB HQ</p>
-            <p className="text-[8px] text-[#6b7280] uppercase tracking-wider">Oficinas</p>
+            <p className="text-[11px] text-[#1f2937]" style={{ fontFamily: "'Silkscreen', monospace", fontWeight: 700 }}>{floor === 5 ? 'SOBTOM HQ' : 'TJ FITLAB HQ'}</p>
+            <p className="text-[8px] text-[#6b7280] uppercase tracking-wider">{floor === 5 ? 'Startup IA' : 'Oficinas'}</p>
           </div>
         </div>
         {[...floorsInfo].reverse().map(fi => (
@@ -1276,7 +1342,7 @@ export const Office3D: React.FC<Props> = ({ agentes, mensajes, typingNickname, i
             <span className="w-5 h-5 rounded-sm text-[9px] font-black flex items-center justify-center shrink-0 text-white" style={{ background: hex(fi.color), opacity: floor === fi.index ? 1 : 0.55 }}>{fi.index}</span>
             <span className="min-w-0">
               <span className="block text-[10px] text-[#1f2937] truncate" style={{ fontFamily: "'Silkscreen', monospace" }}>{fi.short}</span>
-              <span className="block text-[8px] text-[#6b7280] truncate">{fi.index === 0 ? 'Recepción · Reuniones' : fi.agents.map(a => '@' + a.nickname).join(' ')}</span>
+              <span className="block text-[8px] text-[#6b7280] truncate">{fi.index === 0 ? 'Recepción · Reuniones' : fi.agents.length ? fi.agents.map(a => '@' + a.nickname).join(' ') : 'Puestos disponibles'}</span>
             </span>
           </button>
         ))}

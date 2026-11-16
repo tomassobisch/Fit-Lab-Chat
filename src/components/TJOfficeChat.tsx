@@ -46,7 +46,8 @@ const INITIAL_AGENTS: Agente[] = [
   { id: '1939aaa3-719d-4dde-96e6-46559524f832', nombre: 'Data Analyst', nickname: 'Data', rol: 'Análisis de Datos', skills: 'SQL, Metabase, Predicción', avatar_url: '/avatars/dataanalyst.png', estado_online: true, creado_en: '' },
   { id: '8417871e-c4dc-41b8-84af-2d7c7c1ab7bb', nombre: 'Project Manager', nickname: 'Strategist', rol: 'Estrategia y QA', skills: 'Planificación, Gestión de Equipos', avatar_url: '/avatars/strategist.png', estado_online: true, creado_en: '' },
   { id: '547a95c6-3679-4d13-a6b6-9daadb9b0498', nombre: 'Tecnico en Actividad Fisica', nickname: 'Tecnico Deportivo.', rol: 'INVESTIGACION Y DEPORTE.', skills: 'Scraping, Alertas, Evolt', avatar_url: '/avatars/tecnicodeportivo.png', estado_online: true, creado_en: '' },
-  { id: 'e8a21fa3-a733-4619-99f0-5680cec4dac0', nombre: 'Auditor fitness', nickname: 'Auditor Deportivo Data', rol: 'Analista de Rendimiento deportivo', skills: 'Auditoría, Cumplimiento, Mensajería', avatar_url: '/avatars/auditordeportivo.png', estado_online: true, creado_en: '' }
+  { id: 'e8a21fa3-a733-4619-99f0-5680cec4dac0', nombre: 'Auditor fitness', nickname: 'Auditor Deportivo Data', rol: 'Analista de Rendimiento deportivo', skills: 'Auditoría, Cumplimiento, Mensajería', avatar_url: '/avatars/auditordeportivo.png', estado_online: true, creado_en: '' },
+  { id: 'f8c32e91-7d4a-4b16-92c1-84e0f215d8a0', nombre: 'Tomás Sobisch · Sobtom AI', nickname: 'Sobtom', rol: 'Lead AI & Founder Sobtom · IA para Negocios', skills: 'Agencia de IA, Automatizaciones n8n, Agentes Autónomos, Modelos LLM, Integración API', avatar_url: '/avatars/sobtom.png', estado_online: true, creado_en: '' }
 ];
 
 const INITIAL_FORUM_POSTS: ForumPost[] = [
@@ -140,6 +141,13 @@ export const TJOfficeChat: React.FC = () => {
   const [inputText, setInputText] = useState('');
   const [isAutoActive, setIsAutoActive] = useState(true);
   const [editingAgente, setEditingAgente] = useState<Agente | null>(null);
+  const [isCreatingAgent, setIsCreatingAgent] = useState(false);
+  const [newAgentNombre, setNewAgentNombre] = useState('');
+  const [newAgentNickname, setNewAgentNickname] = useState('');
+  const [newAgentRol, setNewAgentRol] = useState('');
+  const [newAgentDept, setNewAgentDept] = useState('sobtom');
+  const [newAgentSkills, setNewAgentSkills] = useState('');
+  const [newAgentAvatar, setNewAgentAvatar] = useState('/avatars/sobtom.png');
   const [isSending, setIsSending] = useState(false);
   const [isTyping, setIsTyping] = useState<string | null>(null);
   const [isVoiceEnabled, setIsVoiceEnabled] = useState(true);
@@ -1308,6 +1316,12 @@ Actualmente la IA está offline. Pero de forma local, puedo ayudarte a planifica
         return `¡Hola jefe! Aquí tu Auditor Fitness. He registrado la consulta: *"${userText}"*.
 El canal de IA en la nube no responde temporalmente. A nivel local, podemos revisar los registros de asesoría física para auditar la calidad del servicio de mensajería o planificar las normativas de seguridad de las salas.`;
       
+      case 'sobtom':
+      case 'sobisch':
+      case 'tomassobisch':
+        return `¡Hola jefe! Al habla @Sobtom desde el departamento de Sobtom (Startup de IA para Negocios). Recibí tu consulta: *"${userText}"*.
+A nivel local o con agentes de IA, podemos automatizar flujos con LLMs, diseñar pipelines de conversión para clientes, integrar n8n y escalar soluciones tecnológicas para empresas. ¿Qué proyecto de IA lanzamos?`;
+      
       default:
         return `¡Hola jefe! He recibido tu mensaje: *"${userText}"*. 
 El sistema de IA está offline en este momento debido a un límite de cuota o falta de red. Sin embargo, estoy a tu total disposición para ayudarte con mis conocimientos en **${agent.rol}** y mis habilidades en *${agent.skills}*. ¿Qué podemos hacer hoy?`;
@@ -1351,6 +1365,8 @@ El sistema de IA está offline en este momento debido a un límite de cuota o fa
           nick = 'instaanalyst';
         } else if (nick === 'reel_architect' || nick === 'reelsarchitect') {
           nick = 'reelarchitect';
+        } else if (nick === 'sobisch' || nick === 'tomassobisch' || nick === 'sobtomia') {
+          nick = 'sobtom';
         }
         
         // Limpiar puntuación común del final del nickname si aplica
@@ -1611,6 +1627,60 @@ Responde al usuario: ${userText}`;
     setIsCreatingPost(false);
   };
 
+  const handleCreateAgent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newAgentNombre.trim() || !newAgentNickname.trim() || !newAgentRol.trim()) return;
+
+    const cleanNick = newAgentNickname.replace(/^@/, '').replace(/\s+/g, '');
+    let finalRol = newAgentRol.trim();
+    let finalSkills = newAgentSkills.trim();
+
+    if (newAgentDept === 'sobtom') {
+      if (!/sobtom/i.test(finalRol)) finalRol = `${finalRol} · Sobtom`;
+      if (!/sobtom/i.test(finalSkills)) finalSkills = finalSkills ? `${finalSkills}, Sobtom AI` : 'Sobtom AI, Automatizaciones';
+    }
+
+    const newAgent: Agente = {
+      id: crypto.randomUUID(),
+      nombre: newAgentNombre.trim(),
+      nickname: cleanNick,
+      rol: finalRol,
+      skills: finalSkills || 'IA para Negocios, Automatizaciones',
+      avatar_url: newAgentAvatar || '/avatars/sobtom.png',
+      estado_online: true,
+      creado_en: new Date().toISOString()
+    };
+
+    try {
+      await supabase.from('tj_agentes').insert([{
+        id: newAgent.id,
+        nombre: newAgent.nombre,
+        nickname: newAgent.nickname,
+        rol: newAgent.rol,
+        skills: newAgent.skills,
+        avatar_url: newAgent.avatar_url,
+        estado_online: true
+      }]);
+    } catch (err) {
+      console.warn("Agente agregado localmente:", err);
+    }
+
+    setAgentes(prev => [...prev, newAgent]);
+    setIsCreatingAgent(false);
+    setNewAgentNombre('');
+    setNewAgentNickname('');
+    setNewAgentRol('');
+    setNewAgentSkills('');
+    setNewAgentAvatar('/avatars/sobtom.png');
+
+    await insertAndAddMessage({
+      remitente_tipo: 'usuario',
+      remitente_id: 'scheduler',
+      texto: `🚀 **[NUEVA INCORPORACIÓN]** Bienvenido a la oficina **@${cleanNick}** (${newAgent.nombre}) en el departamento **${newAgentDept.toUpperCase()}**.`,
+      canal: '#general'
+    });
+  };
+
   // Pre-procesamiento de alertas personalizadas de Markdown
   const preprocessAlerts = (text: string): string => {
     const calloutRegex = />\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\n((?:>\s*.*\n?)*)/gi;
@@ -1741,7 +1811,19 @@ Responde al usuario: ${userText}`;
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-4 scrollbar-hide">
-          {!isSidebarCollapsed && <span className="text-[9px] font-bold text-white/40 tracking-widest uppercase block mb-1">Especialistas IA</span>}
+          {!isSidebarCollapsed && (
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[9px] font-bold text-white/40 tracking-widest uppercase">Especialistas IA</span>
+              <button 
+                type="button"
+                onClick={() => setIsCreatingAgent(true)}
+                className="text-[9px] text-[#CCFF00] hover:text-white flex items-center gap-1 font-bold tracking-wider transition-colors"
+                title="Incorporar nuevo agente a un departamento"
+              >
+                <PlusCircle size={11} /> + AGENTE
+              </button>
+            </div>
+          )}
           {agentes.map(a => (
             <div key={a.id} className={`flex items-center gap-3 ${isSidebarCollapsed ? 'justify-center p-1.5' : 'p-2.5'} rounded bg-white/5 border border-white/5 relative group/agent`}>
               <div className="relative cursor-pointer flex-shrink-0" onClick={() => handleOpenProfile(a)} title="Ver perfil del especialista">
@@ -2935,6 +3017,124 @@ Responde al usuario: ${userText}`;
               <div><label className="text-[8px] text-white/30 font-bold block mb-1 uppercase tracking-widest">Rol Sistema</label><input type="text" value={editingAgente.rol} onChange={(e) => setEditingAgente({...editingAgente, rol: e.target.value})} className="w-full bg-white/5 border border-white/10 rounded p-3 text-base md:text-xs text-white focus:border-[#CCFF00]/40 outline-none" /></div>
               <button onClick={async () => { await supabase.from('tj_agentes').update({ nombre: editingAgente.nombre, rol: editingAgente.rol }).eq('id', editingAgente.id); setEditingAgente(null); fetchData(); }} className="w-full bg-[#CCFF00] text-black font-black py-4 rounded text-[10px] tracking-widest hover:bg-white transition-all">APLICAR CAMBIOS</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL INCORPORAR NUEVO AGENTE */}
+      {isCreatingAgent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-md p-4 animate-in">
+          <div className="w-full max-w-md bg-[#0A0A0A] border border-white/10 rounded-xl p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button onClick={() => setIsCreatingAgent(false)} className="absolute top-4 right-4 text-white/40 hover:text-white"><X size={16}/></button>
+            <div className="flex items-center gap-3 mb-4">
+              <PlusCircle size={18} className="text-[#CCFF00]" />
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-white">Incorporar Agente a la Oficina</h2>
+                <p className="text-[9px] text-white/40">Se añadirá a la oficina 3D y podrá colaborar en el chat</p>
+              </div>
+            </div>
+            <form onSubmit={handleCreateAgent} className="space-y-4">
+              <div>
+                <label className="text-[8px] text-white/40 font-bold block mb-1 uppercase tracking-widest">Nombre Completo / Título</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej: Agente Consultor IA, Tomás Sobisch..."
+                  value={newAgentNombre}
+                  onChange={(e) => setNewAgentNombre(e.target.value)}
+                  className="w-full bg-white/5 border border-white/10 rounded p-3 text-base md:text-xs text-white focus:border-[#CCFF00]/40 outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[8px] text-white/40 font-bold block mb-1 uppercase tracking-widest">@Nickname (Mención)</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ej: SobtomBot"
+                    value={newAgentNickname}
+                    onChange={(e) => setNewAgentNickname(e.target.value.replace(/\s+/g, ''))}
+                    className="w-full bg-white/5 border border-white/10 rounded p-3 text-base md:text-xs text-white focus:border-[#CCFF00]/40 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-[8px] text-white/40 font-bold block mb-1 uppercase tracking-widest">Departamento (Piso)</label>
+                  <select
+                    value={newAgentDept}
+                    onChange={(e) => {
+                      setNewAgentDept(e.target.value);
+                      if (e.target.value === 'sobtom') setNewAgentAvatar('/avatars/sobtom.png');
+                    }}
+                    className="w-full bg-[#111] border border-white/10 rounded p-3 text-base md:text-xs text-white focus:border-[#CCFF00]/40 outline-none"
+                  >
+                    <option value="sobtom">SOBTOM · Startup IA (Piso 5)</option>
+                    <option value="marketing">Marketing & Contenido (Piso 1)</option>
+                    <option value="tech">Tecnología & Datos (Piso 2)</option>
+                    <option value="rendimiento">Rendimiento Deportivo (Piso 3)</option>
+                    <option value="negocio">Negocio · Legal (Piso 4)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[8px] text-white/40 font-bold block mb-1 uppercase tracking-widest">Rol en la Empresa</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej: Ingeniero de Automatizaciones & Agentes LLM"
+                  value={newAgentRol}
+                  onChange={(e) => setNewAgentRol(e.target.value)}
+                  className="w-full bg-white/5 border border-white/10 rounded p-3 text-base md:text-xs text-white focus:border-[#CCFF00]/40 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-[8px] text-white/40 font-bold block mb-1 uppercase tracking-widest">Habilidades / Skills (separadas por coma)</label>
+                <input
+                  type="text"
+                  placeholder="Ej: n8n, OpenAI, RAG, Prospección, Claude"
+                  value={newAgentSkills}
+                  onChange={(e) => setNewAgentSkills(e.target.value)}
+                  className="w-full bg-white/5 border border-white/10 rounded p-3 text-base md:text-xs text-white focus:border-[#CCFF00]/40 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-[8px] text-white/40 font-bold block mb-1.5 uppercase tracking-widest">Seleccionar Avatar</label>
+                <div className="grid grid-cols-5 gap-2">
+                  {[
+                    { label: 'Sobtom', url: '/avatars/sobtom.png' },
+                    { label: 'Dev', url: '/avatars/programador.png' },
+                    { label: 'Coach', url: '/avatars/coachscout.png' },
+                    { label: 'Reels', url: '/avatars/reelarchitect.png' },
+                    { label: 'Insta', url: '/avatars/instaanalyst.png' },
+                    { label: 'Marketing', url: '/avatars/communitymanager.png' },
+                    { label: 'Legal', url: '/avatars/legal.png' },
+                    { label: 'Data', url: '/avatars/dataanalyst.png' },
+                    { label: 'Strategy', url: '/avatars/strategist.png' },
+                    { label: 'Jefe', url: '/avatars/jefe.png' }
+                  ].map(av => (
+                    <button
+                      key={av.url}
+                      type="button"
+                      onClick={() => setNewAgentAvatar(av.url)}
+                      className={`p-1 rounded flex flex-col items-center gap-1 border transition-all ${newAgentAvatar === av.url ? 'border-[#CCFF00] bg-[#CCFF00]/10 scale-105' : 'border-white/10 hover:border-white/30'}`}
+                    >
+                      <img src={av.url} alt={av.label} className="w-8 h-8 rounded object-cover bg-black" />
+                      <span className="text-[7px] text-white/60 truncate w-full text-center">{av.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full bg-[#CCFF00] text-black font-black py-3.5 rounded text-[10px] tracking-widest hover:bg-white transition-all uppercase mt-2 shadow-[0_0_15px_#CCFF0033]"
+              >
+                Incorporar Agente a la Oficina
+              </button>
+            </form>
           </div>
         </div>
       )}

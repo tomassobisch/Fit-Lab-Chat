@@ -32,14 +32,15 @@ CREATE TABLE IF NOT EXISTS tj_mensajes (
 ALTER PUBLICATION supabase_realtime ADD TABLE tj_agentes;
 ALTER PUBLICATION supabase_realtime ADD TABLE tj_mensajes;
 
--- 5. Insertar los 5 Agentes Iniciales
+-- 5. Insertar los Agentes Iniciales
 INSERT INTO tj_agentes (nombre, nickname, rol, skills, avatar_url)
 VALUES 
-('Senior Dev', 'Programador', 'Ingeniero de Software', 'React, Python, Supabase, n8n', 'https://api.dicebear.com/7.x/avataaars/svg?seed=code'),
-('Marketing Pro', 'CommunityManager', 'Marketing y Contenido', 'Social Media, SEO, Copywriting', 'https://api.dicebear.com/7.x/avataaars/svg?seed=marketing'),
-('Legal Expert', 'Legal', 'Consultoría Legal', 'Compliance, Contratos, Privacidad', 'https://api.dicebear.com/7.x/avataaars/svg?seed=legal'),
-('Data Analyst', 'Data', 'Análisis de Datos', 'SQL, Metabase, Predicción', 'https://api.dicebear.com/7.x/avataaars/svg?seed=data'),
-('Project Manager', 'Strategist', 'Estrategia y QA', 'Planificación, Gestión de Equipos', 'https://api.dicebear.com/7.x/avataaars/svg?seed=strategy')
+('Senior Dev', 'Programador', 'Ingeniero de Software', 'React, Python, Supabase, n8n', '/avatars/programador.png'),
+('Marketing Pro', 'CommunityManager', 'Marketing y Contenido', 'Social Media, SEO, Copywriting', '/avatars/communitymanager.png'),
+('Legal Expert', 'Legal', 'Consultoría Legal', 'Compliance, Contratos, Privacidad', '/avatars/legal.png'),
+('Data Analyst', 'Data', 'Análisis de Datos', 'SQL, Metabase, Predicción', '/avatars/dataanalyst.png'),
+('Project Manager', 'Strategist', 'Estrategia y QA', 'Planificación, Gestión de Equipos', '/avatars/strategist.png'),
+('Tomás Sobisch · Sobtom AI', 'Sobtom', 'Lead AI & Founder Sobtom · IA para Negocios', 'Agencia de IA, Automatizaciones n8n, Agentes Autónomos, Modelos LLM', '/avatars/sobtom.png')
 ON CONFLICT (nickname) DO UPDATE SET 
     nombre = EXCLUDED.nombre,
     rol = EXCLUDED.rol,
