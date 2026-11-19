@@ -1,4 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { createHash } from 'crypto';
+import { createClient } from '@supabase/supabase-js';
 
 // Motor de los agentes de TJ FitLab: búsqueda en internet + herramientas de acción.
 // Motor por defecto: GEMINI (gratis en su nivel free):
@@ -29,6 +31,7 @@ Cuando el jefe te pida HACER algo, hazlo con tus herramientas en lugar de descri
 - Recordatorios o mensajes a una hora concreta -> programar_mensaje.
 - Un posible cliente para TJ FitLab -> agregar_lead_crm.
 - Coaches/entrenadores reales encontrados en la web como prospectos B2B -> agregar_prospecto_coach (solo perfiles que hayas verificado con web_search).
+- Programar, corregir o mejorar código real de la app FitLab Chat o de la web de SOBTOM -> crear_tarea_dev. El jefe la aprueba en Telegram y el worker de su Mac la ejecuta con Claude Code en una rama aparte. Describe el problema con detalle (qué pasa, dónde, cómo reproducirlo y qué resultado se espera); no escribas tú el código.
 - Contenido para Instagram (post de imagen, carrusel o story) -> crear_post_instagram. Se diseña con la marca TJ FitLab y se envía al jefe para que lo apruebe antes de publicarse. Títulos cortos y potentes (máx. 8 palabras), textos de 1-2 frases, caption con gancho y llamada a la acción.
 No uses las etiquetas [PUBLISH_TITLE]/[PUBLISH_CONTENT]: usa la herramienta publicar_en_foro.
 Si una petición es solo una pregunta, responde sin usar herramientas de acción.
@@ -116,6 +119,20 @@ const ACTION_TOOLS: Anthropic.Beta.BetaTool[] = [
     }
   },
   {
+    name: 'crear_tarea_dev',
+    description: 'Encarga un cambio de código REAL (corregir un error, añadir una función, mejorar el diseño) en la app FitLab Chat o en la web de SOBTOM. NO se ejecuta directamente: se envía al jefe por Telegram para aprobarla; después el worker de su Mac la hace con Claude Code en una rama aparte y el jefe decide si se fusiona.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        proyecto: { type: 'string', enum: ['fitlabchat', 'sobtom'], description: 'fitlabchat = esta app (oficina, chat, CRM, bots); sobtom = web de la agencia SOBTOM' },
+        titulo: { type: 'string', description: 'Título corto de la tarea (máx. 80 caracteres)' },
+        descripcion: { type: 'string', description: 'Qué hay que hacer y por qué: síntoma o petición, dónde ocurre, pasos para reproducirlo y resultado esperado. Sin código.' }
+      },
+      required: ['proyecto', 'titulo', 'descripcion'],
+      additionalProperties: false
+    }
+  },
+  {
     name: 'crear_post_instagram',
     description: 'Prepara un post de Instagram para @tomassobisch.coach con el diseño de marca TJ FitLab (negro + verde neón + logo). NO se publica directamente: se envía al jefe por Telegram para que lo apruebe. Formatos: post (1 imagen 4:5), carrusel (3-8 diapositivas: portada, contenido y cierre) o story (1 imagen 9:16).',
     input_schema: {
@@ -175,7 +192,37 @@ async function sendDraftToTelegram(base: string, input: any, agente?: string) {
   return { ...draft, urls, sent: !!sent?.ok };
 }
 
+// --- Tareas de desarrollo: se guardan en Supabase y se envían a Telegram para aprobar ---
+// El hash corto en el botón ata la aprobación al texto exacto que el jefe ve en Telegram.
+const devHash = (proyecto: string, descripcion: string) => createHash('sha256').update(`${proyecto}|${descripcion}`).digest('hex').slice(0, 12);
+async function sendDevTaskToTelegram(input: any, agente?: string) {
+  const token = process.env.TELEGRAM_BOT_TOKEN, chatId = process.env.TELEGRAM_CHAT_ID;
+  const proyecto = input?.proyecto === 'sobtom' ? 'sobtom' : 'fitlabchat';
+  const titulo = String(input?.titulo || 'Tarea de desarrollo').slice(0, 120);
+  const descripcion = String(input?.descripcion || '').trim().slice(0, 3000);
+  const supabase = createClient((process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL)!, (process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!);
+  const { data, error } = await supabase.from('tj_dev_tasks').insert({ proyecto, titulo, descripcion, agente: agente || null }).select('id').single();
+  if (error || !data) return { id: null, sent: false, error: error?.message || 'No se pudo guardar la tarea' };
+  if (!token || !chatId) return { id: data.id, sent: false };
+  const r: any = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId, parse_mode: 'HTML', disable_web_page_preview: true,
+      text: `🛠 <b>Tarea de desarrollo</b>${agente ? ` · @${escHtml(agente)}` : ''}
+<b>Proyecto:</b> ${proyecto === 'sobtom' ? 'Web SOBTOM' : 'FitLab Chat'}
+<b>${escHtml(titulo)}</b>
+
+${escHtml(descripcion).slice(0, 3000)}`,
+      reply_markup: { inline_keyboard: [[{ text: '✅ Aprobar y ejecutar', callback_data: `dok:${data.id}:${devHash(proyecto, descripcion)}` }, { text: '🗑 Descartar', callback_data: `dno:${data.id}` }]] }
+    })
+  }).then(x => x.json()).catch(() => ({}));
+  return { id: data.id, sent: !!r?.ok };
+}
+
 const ACTION_NAMES = new Set(ACTION_TOOLS.map(t => t.name));
+
+// Acciones que el @Secretario puede hacer desde Telegram (todas pasan por aprobación del jefe)
+const TELEGRAM_ACTIONS = new Set(['crear_post_instagram', 'crear_tarea_dev']);
 
 // Validación mínima de las entradas antes de devolverlas a la app
 function isValidAction(name: string, input: any): boolean {
@@ -383,14 +430,14 @@ async function runGemini(apiKey: string, prompt: string, system: string, webSear
   // Paso 2: agente con herramientas. Si no hubo Google Search, investiga con la búsqueda propia.
   const functions = [
     ...(webSearch ? RESEARCH_FUNCTIONS : []),
-    ...(allowActions ? GEMINI_FUNCTIONS.filter(f => !onlyPosts || f.name === 'crear_post_instagram') : [])
+    ...(allowActions ? GEMINI_FUNCTIONS.filter(f => !onlyPosts || TELEGRAM_ACTIONS.has(f.name)) : [])
   ];
   const instructions = researchText
     ? `INVESTIGACIÓN PREVIA (Google Search):\n${researchText}\n\nFUENTES:\n${sources.map(s => `- ${s.title}: ${s.url}`).join('\n') || '(ninguna)'}\n\n`
     : '';
   const userTurn = `PETICIÓN DEL JEFE:\n${prompt}\n\n${instructions}CÓMO TRABAJAR:
 1. Si te falta información o no estás seguro (datos actuales, fechas, perfiles, cifras, estudios), usa buscar_en_internet y después leer_pagina en los 1-3 resultados más relevantes. Basa tu respuesta SOLO en lo que encuentres y cita las URLs.
-2. Si el jefe pidió HACER algo (publicar, crear tareas, programar mensajes, añadir leads o prospectos), llama a esas funciones con los datos encontrados.
+2. Si el jefe pidió HACER algo (publicar, crear tareas, programar mensajes, añadir leads o prospectos, encargar cambios de código), llama a esas funciones con los datos encontrados.
 3. Si solo era una pregunta que sabes responder con certeza, responde directamente sin funciones.
 4. Termina con la respuesta final para el jefe. Nunca inventes cifras ni URLs.`;
 
@@ -458,6 +505,11 @@ export default async function handler(req: any, res: any) {
   // Tras obtener la respuesta: diseñar y enviar a Telegram los borradores de Instagram
   const withDrafts = async (actions: { name: string; input: any }[]) => {
     for (const a of actions) {
+      if (a.name === 'crear_tarea_dev') {
+        const r = await sendDevTaskToTelegram(a.input, agenteNick).catch((e: any) => ({ id: null, sent: false, error: e?.message }));
+        a.input = { ...a.input, _task_id: r.id, _telegram: r.sent, _error: (r as any).error };
+        continue;
+      }
       if (a.name !== 'crear_post_instagram') continue;
       const r = await sendDraftToTelegram(base, a.input, agenteNick);
       a.input = { ...a.input, _preview: r.urls, _telegram: r.sent };
@@ -494,7 +546,7 @@ export default async function handler(req: any, res: any) {
 
   const tools: Anthropic.Beta.BetaToolUnion[] = [
     ...(webSearch ? [{ type: 'web_search_20260209' as const, name: 'web_search' as const, max_uses: 5 }] : []),
-    ...(allowActions ? ACTION_TOOLS.filter(t => !onlyPosts || t.name === 'crear_post_instagram') : [])
+    ...(allowActions ? ACTION_TOOLS.filter(t => !onlyPosts || TELEGRAM_ACTIONS.has(t.name)) : [])
   ];
 
   const equipo = agentes.length

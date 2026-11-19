@@ -1,0 +1,14 @@
+{
+  "fitlabchat": {
+    "nombre": "FitLab Chat",
+    "path": "/ruta/a/Fit-Lab-Chat-main",
+    "base": "main",
+    "build": "npm run build"
+  },
+  "sobtom": {
+    "nombre": "Web SOBTOM",
+    "path": "/ruta/a/AGENCIA-IA-SOBISCH-AI",
+    "base": "main",
+    "build": null
+  }
+}

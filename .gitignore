@@ -26,3 +26,6 @@ build/
 .idea/
 .vercel
 .env*
+
+# Rutas locales del worker de desarrollo
+scripts/dev-worker.projects.json

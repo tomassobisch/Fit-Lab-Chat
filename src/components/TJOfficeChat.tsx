@@ -680,6 +680,11 @@ export const TJOfficeChat: React.FC = () => {
           const label = input.formato === 'carrusel' ? `carrusel de ${previews.length} diapositivas` : input.formato === 'story' ? 'story' : 'post';
           done.push(`🖼 Borrador de ${label} listo${input._telegram ? ' y enviado a tu Telegram para aprobar (✅ Publicar / 🗑 Descartar)' : ' (Telegram no configurado: no se puede aprobar todavía)'}`);
           previews.forEach((u, i) => done.push(`   🔗 Diapositiva ${i + 1}: ${u}`));
+        } else if (name === 'crear_tarea_dev') {
+          const dest = input.proyecto === 'sobtom' ? 'web SOBTOM' : 'FitLab Chat';
+          done.push(input._task_id
+            ? `🛠 Tarea de desarrollo (${dest}): "${input.titulo}"${input._telegram ? ' enviada a tu Telegram para aprobar (✅ Aprobar / 🗑 Descartar)' : ' guardada (Telegram no configurado: no se puede aprobar todavía)'}`
+            : `⚠️ No se pudo crear la tarea de desarrollo: ${input._error || 'error desconocido'} (¿ejecutaste tj-dev-tasks.sql en Supabase?)`);
         } else if (name === 'agregar_prospecto_coach') {
           const prospect: CoachProspect = {
             id: `coach-ai-${Date.now()}`,

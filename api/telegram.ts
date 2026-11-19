@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash, createHmac } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { waitUntil } from '@vercel/functions';
 
@@ -21,6 +21,45 @@ async function tg(method: string, payload: any) {
 }
 const reply = (chatId: string | number, text: string) =>
   tg('sendMessage', { chat_id: chatId, text: text.slice(0, 3900), parse_mode: 'HTML', disable_web_page_preview: true });
+
+// --- Tareas de desarrollo (worker de tu Mac) ---
+// Al pulsar un botón se firma la orden con DEV_WORKER_SECRET; el worker solo obedece órdenes firmadas.
+const sha256 = (t: string) => createHash('sha256').update(t).digest('hex');
+const devSign = (msg: string) => createHmac('sha256', process.env.DEV_WORKER_SECRET || '').update(msg).digest('hex');
+const db = () => createClient((process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL)!, (process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!);
+
+async function handleDevCallback(data: string, m: any): Promise<string> {
+  const [cmd, id, hash] = data.split(':');
+  if (!process.env.DEV_WORKER_SECRET) return '⚠️ Falta DEV_WORKER_SECRET en Vercel: no puedo autorizar tareas de desarrollo.';
+  const supabase = db();
+  const { data: t, error } = await supabase.from('tj_dev_tasks').select('*').eq('id', id).maybeSingle();
+  if (error || !t) return '⚠️ No encuentro esa tarea en la base de datos.';
+  const set = (fields: any) => supabase.from('tj_dev_tasks').update({ ...fields, actualizado_en: new Date().toISOString() }).eq('id', id);
+
+  if (cmd === 'dok') {
+    if (t.estado !== 'pendiente') return `ℹ️ Esa tarea ya está en estado "${t.estado}".`;
+    // El texto guardado debe ser exactamente el que se mostró en Telegram
+    if (sha256(`${t.proyecto}|${t.descripcion}`).slice(0, 12) !== hash) return '⛔ La tarea cambió desde que se envió; no la apruebo. Pide al bot que la vuelva a crear.';
+    await set({ estado: 'aprobada', firma_aprobacion: devSign(`run|${t.id}|${t.proyecto}|${sha256(t.descripcion)}`) });
+    return `✅ Aprobada: <b>${esc(t.titulo)}</b>\nEl worker de tu Mac la empezará en cuanto esté encendido.`;
+  }
+  if (cmd === 'dno') {
+    if (t.estado !== 'pendiente') return `ℹ️ Esa tarea ya está en estado "${t.estado}".`;
+    await set({ estado: 'descartada' });
+    return '🗑 Tarea descartada.';
+  }
+  if (cmd === 'dmg') {
+    if (t.estado !== 'lista' || !t.commit_sha) return `ℹ️ Esa tarea está en estado "${t.estado}"; no se puede fusionar.`;
+    await set({ estado: 'fusionar', firma_fusion: devSign(`merge|${t.id}|${t.commit_sha}`) });
+    return `🚀 Fusión autorizada: <b>${esc(t.titulo)}</b>\nEl worker la llevará a main y Vercel desplegará.`;
+  }
+  if (cmd === 'ddc') {
+    if (t.estado !== 'lista') return `ℹ️ Esa tarea está en estado "${t.estado}".`;
+    await set({ estado: 'descartar', firma_fusion: devSign(`discard|${t.id}`) });
+    return '🗑 Cambios descartados; el worker borrará la rama.';
+  }
+  return '⚠️ Botón desconocido.';
+}
 
 const handled = new Set<number>(); // evita procesar dos veces el mismo update si Telegram reintenta
 
@@ -78,6 +117,14 @@ async function processUpdate(req: any, res: any) {
     const link = (m.entities || []).find((e: any) => e.type === 'text_link' && /\/api\/render\?d=/.test(e.url))?.url as string | undefined;
     const fullText: string = m.text || '';
     const caption = fullText.includes('\n\n') ? fullText.slice(fullText.indexOf('\n\n') + 2).replace(/\n\n🔗 Diseño\s*$/, '').trim() : '';
+    if (/^d(ok|no|mg|dc):/.test(cq.data || '')) {
+      await tg('answerCallbackQuery', { callback_query_id: cq.id, text: 'Procesando…' });
+      let out: string;
+      try { out = await handleDevCallback(cq.data, m); } catch (e: any) { out = `⚠️ Error: ${esc(e?.message || 'desconocido')}`; }
+      if (!/^ℹ️|^⚠️|^⛔/.test(out)) await tg('editMessageReplyMarkup', { chat_id: m.chat.id, message_id: m.message_id, reply_markup: { inline_keyboard: [] } });
+      await reply(m.chat.id, out);
+      return res.status(200).json({ ok: true });
+    }
     if (cq.data === 'del') {
       await tg('answerCallbackQuery', { callback_query_id: cq.id, text: 'Borrador descartado' });
       await tg('editMessageReplyMarkup', { chat_id: m.chat.id, message_id: m.message_id, reply_markup: { inline_keyboard: [] } });
@@ -165,7 +212,7 @@ async function processUpdate(req: any, res: any) {
   const prompt = `Eres @Secretario (Alex), Chief of Staff de TJ FitLab, y hablas con el jefe por Telegram.
 Responde en español, breve y claro (máximo 12 líneas), en texto plano sin Markdown ni asteriscos.
 Usa el CONTEXTO de la oficina cuando pregunte por el equipo o lo que se ha hecho. Si necesita datos actuales de internet, búscalos.
-No inventes nada. Si te pide un post, carrusel o story de Instagram, prepáralo con la herramienta crear_post_instagram (le llegará aquí para aprobarlo). Para otras acciones (crear tareas, añadir leads) explícale que lo haga desde la app o la Oficina 3D.
+No inventes nada. Si te pide un post, carrusel o story de Instagram, prepáralo con la herramienta crear_post_instagram (le llegará aquí para aprobarlo). Si te pide corregir, programar o cambiar algo de la app FitLab Chat o de la web de SOBTOM, usa crear_tarea_dev con una descripción detallada (le llegará aquí para aprobarla y el worker de su Mac la hará). Para otras acciones (crear tareas, añadir leads) explícale que lo haga desde la app o la Oficina 3D.
 
 CONTEXTO:
 ${contexto || '(no disponible)'}

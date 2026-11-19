@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "scrape": "node scripts/anytime-scraper.js",
-    "webhook": "node scripts/ig-webhook-server.js"
+    "webhook": "node scripts/ig-webhook-server.js",
+    "dev-worker": "node scripts/dev-worker.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.4.0",
