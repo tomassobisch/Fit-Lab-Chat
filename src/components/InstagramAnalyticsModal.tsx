@@ -92,7 +92,7 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
         {/* CABECERA MODAL */}
         <div className="h-16 border-b border-white/10 px-5 flex items-center justify-between bg-black/60">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] flex items-center justify-center shadow-lg shadow-pink-500/20">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#CCFF00] via-[#65a30d] to-[#14532d] flex items-center justify-center shadow-lg shadow-lime-500/20">
               <Instagram size={18} className="text-white" />
             </div>
             <div>
@@ -136,9 +136,9 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
           
           {/* PANEL DESPLEGABLE DE CONFIGURACIÓN API META */}
           {showConfig && (
-            <div className="p-5 rounded-xl bg-black/80 border border-indigo-500/30 shadow-xl space-y-4 animate-in slide-in-from-top-2 duration-200">
+            <div className="p-5 rounded-xl bg-black/80 border border-emerald-500/30 shadow-xl space-y-4 animate-in slide-in-from-top-2 duration-200">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-indigo-400 font-bold text-[11px] uppercase tracking-wider">
+                <div className="flex items-center gap-2 text-emerald-400 font-bold text-[11px] uppercase tracking-wider">
                   <Key size={14} />
                   <span>Credenciales de Instagram Graph API (Meta for Developers)</span>
                 </div>
@@ -162,7 +162,7 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
                     placeholder="EAABw..."
-                    className="w-full bg-white/5 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:border-indigo-500 font-mono outline-none"
+                    className="w-full bg-white/5 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:border-emerald-500 font-mono outline-none"
                   />
                   <span className="text-[8px] text-white/30 mt-1 block">Permisos requeridos: instagram_basic, instagram_manage_insights</span>
                 </div>
@@ -176,7 +176,7 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
                     value={accountIdInput}
                     onChange={(e) => setAccountIdInput(e.target.value)}
                     placeholder="Ej: 17841405309211111"
-                    className="w-full bg-white/5 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:border-indigo-500 font-mono outline-none"
+                    className="w-full bg-white/5 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:border-emerald-500 font-mono outline-none"
                   />
                   <span className="text-[8px] text-white/30 mt-1 block">Obtenible mediante /me/accounts en Meta Graph Explorer</span>
                 </div>
@@ -194,7 +194,7 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
                     <button
                       type="submit"
                       disabled={isTesting}
-                      className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 disabled:opacity-50"
+                      className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 disabled:opacity-50"
                     >
                       <Zap size={12} />
                       <span>{isTesting ? 'Probando Conexión...' : 'Probar y Guardar Conexión'}</span>
@@ -212,7 +212,7 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
                 <img 
                   src={ov.profilePictureUrl || '/logo-tjo.jpg'} 
                   alt="" 
-                  className="w-14 h-14 rounded-2xl bg-black border-2 border-pink-500/40 object-cover shadow-[0_0_20px_rgba(221,42,123,0.3)]"
+                  className="w-14 h-14 rounded-2xl bg-black border-2 border-lime-500/40 object-cover shadow-[0_0_20px_rgba(204,255,0,0.3)]"
                 />
                 <div>
                   <div className="flex items-center gap-2">
@@ -237,7 +237,7 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
                     onClose();
                     onAskBot("@InstaAnalyst Realiza una auditoría completa del rendimiento de nuestra cuenta de Instagram y dime qué 3 ajustes hacer hoy mismo.");
                   }}
-                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-black text-[9px] uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-pink-600/20"
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-lime-600 to-emerald-600 hover:from-lime-500 hover:to-emerald-500 text-white font-black text-[9px] uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-lime-600/20"
                 >
                   <Sparkles size={12} />
                   <span>Auditoría con @InstaAnalyst</span>
@@ -276,44 +276,44 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
               </div>
 
               {/* Alcance 28 Días */}
-              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-pink-500/30 transition-all">
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-lime-500/30 transition-all">
                 <div className="flex justify-between items-start mb-2">
                   <span className="text-[8px] font-black uppercase tracking-widest text-white/40">Alcance (Reach 28d)</span>
-                  <div className="p-1.5 rounded-lg bg-pink-500/10 text-pink-400">
+                  <div className="p-1.5 rounded-lg bg-lime-500/10 text-lime-400">
                     <Users size={14} />
                   </div>
                 </div>
                 <div className="text-xl md:text-2xl font-black text-white font-mono">{ov.weeklyReach.toLocaleString()}</div>
-                <div className="text-[9px] text-pink-400 mt-1 flex items-center gap-1 font-mono">
+                <div className="text-[9px] text-lime-400 mt-1 flex items-center gap-1 font-mono">
                   <span>{ov.weeklyImpressions.toLocaleString()}</span>
                   <span className="text-white/40">impresiones totales</span>
                 </div>
               </div>
 
               {/* Visitas al Perfil */}
-              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-indigo-500/30 transition-all">
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-emerald-500/30 transition-all">
                 <div className="flex justify-between items-start mb-2">
                   <span className="text-[8px] font-black uppercase tracking-widest text-white/40">Visitas al Perfil</span>
-                  <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400">
+                  <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
                     <Eye size={14} />
                   </div>
                 </div>
                 <div className="text-xl md:text-2xl font-black text-white font-mono">{ov.profileViews.toLocaleString()}</div>
-                <div className="text-[9px] text-indigo-300 mt-1 flex items-center gap-1 font-mono">
+                <div className="text-[9px] text-emerald-300 mt-1 flex items-center gap-1 font-mono">
                   <span>{ov.websiteClicks.toLocaleString()} clics</span>
                   <span className="text-white/40">a la App de FITLAB</span>
                 </div>
               </div>
 
               {/* Horario Óptimo */}
-              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-cyan-500/30 transition-all">
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-emerald-500/30 transition-all">
                 <div className="flex justify-between items-start mb-2">
                   <span className="text-[8px] font-black uppercase tracking-widest text-white/40">Horario de Mayor Pico</span>
-                  <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
+                  <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
                     <Clock size={14} />
                   </div>
                 </div>
-                <div className="text-sm md:text-base font-black text-cyan-300 font-mono mt-1">19:30 - 21:00 CET</div>
+                <div className="text-sm md:text-base font-black text-emerald-300 font-mono mt-1">19:30 - 21:00 CET</div>
                 <div className="text-[9px] text-white/40 mt-1 font-mono">Lunes a Jueves (Mejor retención)</div>
               </div>
 
@@ -360,7 +360,7 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
                         <span>{m.likeCount}</span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <MessageCircle size={10} className="text-blue-400" />
+                        <MessageCircle size={10} className="text-emerald-400" />
                         <span>{m.commentsCount}</span>
                       </div>
                       <div className="flex items-center gap-1">
@@ -368,7 +368,7 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
                         <span className="font-bold text-white">{m.savedCount}</span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <Share2 size={10} className="text-pink-400" />
+                        <Share2 size={10} className="text-lime-400" />
                         <span className="font-bold text-white">{m.sharesCount}</span>
                       </div>
                     </div>
@@ -380,7 +380,7 @@ export const InstagramAnalyticsModal: React.FC<Props> = ({ isOpen, onClose, onAs
 
           {/* INSIGHTS DE AUDIENCIA & ESTRATEGIA */}
           {ov && (
-            <div className="p-4 rounded-xl bg-gradient-to-r from-[#CCFF00]/5 via-purple-500/5 to-pink-500/5 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="p-4 rounded-xl bg-gradient-to-r from-[#CCFF00]/5 via-emerald-500/5 to-lime-500/5 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="space-y-1">
                 <h5 className="text-[10px] font-black uppercase tracking-widest text-[#CCFF00] flex items-center gap-1.5">
                   <Zap size={12} />

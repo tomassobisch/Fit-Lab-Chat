@@ -24,6 +24,7 @@ import { supabase } from '../lib/supabase';
 import { Agente, Mensaje, ReporteGym } from '../types';
 import { InstagramAnalyticsModal } from './InstagramAnalyticsModal';
 import { Office3D } from './Office3D';
+import { CrmBackdrop } from './crm/CrmFx';
 import { InstagramCRMView, INITIAL_LEADS, INITIAL_COACH_PROSPECTS, InstagramLead, CoachProspect } from './InstagramCRMView';
 import { fetchInstagramMetrics, buildInstagramAiContext } from '../lib/instagram';
 
@@ -1705,9 +1706,9 @@ Responde al usuario: ${userText}`;
       const parsed = marked && marked.parse ? marked.parse(cleanContent) : cleanContent;
       
       return `<div class="p-4 rounded-xl my-4 border flex gap-3 ${
-        type.toLowerCase() === 'note' ? 'bg-blue-500/10 border-blue-500/30 text-blue-200' :
+        type.toLowerCase() === 'note' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' :
         type.toLowerCase() === 'tip' ? 'bg-green-500/10 border-green-500/30 text-green-200' :
-        type.toLowerCase() === 'important' ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-200' :
+        type.toLowerCase() === 'important' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' :
         type.toLowerCase() === 'warning' ? 'bg-yellow-500/10 border-yellow-500/30 text-yellow-200' :
         'bg-red-500/10 border-red-500/30 text-red-200'
       }">
@@ -1787,7 +1788,8 @@ Responde al usuario: ${userText}`;
   };
 
   return (
-    <div className="flex h-screen w-full bg-black text-white font-sans overflow-hidden text-[12px]">
+    <div className="tj-glass tj-app relative isolate flex h-screen w-full text-white font-sans overflow-hidden text-[12px] lg:gap-3 lg:p-3">
+      <CrmBackdrop />
       
       {/* SIDEBAR IZQUIERDA: AGENTES */}
       <aside className={`
@@ -1795,7 +1797,7 @@ Responde al usuario: ${userText}`;
           ? 'w-16 static flex' 
           : 'w-64 absolute lg:static left-0 inset-y-0 z-40 flex shadow-2xl lg:shadow-none'
         } 
-        flex-shrink-0 bg-[#0A0A0A] border-r border-white/10 flex-col transition-all duration-300
+        flex-shrink-0 crm-sidebar tj-app-sidebar crm-anim-side flex-col transition-all duration-300
       `}>
         <div className="h-16 flex items-center justify-between px-3 border-b border-white/10">
           {!isSidebarCollapsed ? (
@@ -1815,7 +1817,7 @@ Responde al usuario: ${userText}`;
             {isSidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-3 space-y-4 scrollbar-hide">
+        <div className="crm-stagger flex-1 overflow-y-auto p-3 space-y-2.5 scrollbar-hide">
           {!isSidebarCollapsed && (
             <div className="flex items-center justify-between mb-1">
               <span className="text-[9px] font-bold text-white/40 tracking-widest uppercase">Especialistas IA</span>
@@ -1845,7 +1847,7 @@ Responde al usuario: ${userText}`;
                     {a.nickname.toLowerCase() === 'instaanalyst' && (
                       <button 
                         onClick={() => setShowInstagramModal(true)} 
-                        className="text-pink-400 hover:text-white transition-colors"
+                        className="text-lime-400 hover:text-white transition-colors"
                         title="Abrir Instagram Analytics Hub & API"
                       >
                         <Instagram size={11} />
@@ -1881,7 +1883,7 @@ Responde al usuario: ${userText}`;
               </button>
               <button 
                 onClick={() => setShowInstagramModal(true)} 
-                className="w-9 h-9 rounded-lg flex items-center justify-center border border-pink-500/30 bg-pink-500/10 text-pink-300 hover:bg-pink-500 hover:text-white transition-all shadow-[0_0_10px_rgba(221,42,123,0.2)]"
+                className="w-9 h-9 rounded-lg flex items-center justify-center border border-lime-500/30 bg-lime-500/10 text-lime-300 hover:bg-lime-500 hover:text-white transition-all shadow-[0_0_10px_rgba(204,255,0,0.2)]"
                 title="Instagram Analytics & API"
               >
                 <Instagram size={14} />
@@ -1889,7 +1891,7 @@ Responde al usuario: ${userText}`;
               <button 
                 onClick={() => setShowResearchModal(true)} 
                 disabled={isResearching}
-                className="w-9 h-9 rounded-lg flex items-center justify-center border border-indigo-500/30 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500 hover:text-white transition-all disabled:opacity-50"
+                className="w-9 h-9 rounded-lg flex items-center justify-center border border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500 hover:text-white transition-all disabled:opacity-50"
                 title="Ronda de Investigación IA"
               >
                 <Globe size={14} className={isResearching ? 'animate-spin' : ''} />
@@ -1902,15 +1904,15 @@ Responde al usuario: ${userText}`;
               </button>
               <button 
                 onClick={() => setShowInstagramModal(true)} 
-                className="w-full py-2.5 rounded text-[10px] font-bold border border-pink-500/30 bg-gradient-to-r from-pink-600/20 via-purple-600/20 to-indigo-600/20 text-pink-300 hover:text-white hover:border-pink-400 transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(221,42,123,0.15)]"
+                className="w-full py-2.5 rounded text-[10px] font-bold border border-lime-500/30 bg-gradient-to-r from-lime-600/20 via-emerald-600/20 to-emerald-600/20 text-lime-300 hover:text-white hover:border-lime-400 transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(204,255,0,0.15)]"
               >
-                <Instagram size={12} className="text-pink-400" />
+                <Instagram size={12} className="text-lime-400" />
                 <span>Instagram API Hub</span>
               </button>
               <button 
                 onClick={() => setShowResearchModal(true)} 
                 disabled={isResearching}
-                className="w-full py-3 rounded text-[10px] font-bold border border-indigo-500/30 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500 hover:text-white transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-3 rounded text-[10px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500 hover:text-white transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 <Globe size={11} className={isResearching ? 'animate-spin' : ''} />
                 <span>{isResearching ? 'Investigando...' : 'Ronda de Investigación IA'}</span>
@@ -1927,9 +1929,9 @@ Responde al usuario: ${userText}`;
             setIsSidebarCollapsed(true);
           }
         }}
-        className="flex-1 flex flex-col bg-[#050505] overflow-hidden relative"
+        className="flex-1 flex flex-col tj-main-panel overflow-hidden relative"
       >
-        <header className="h-14 md:h-16 flex items-center justify-between px-2.5 md:px-6 border-b border-white/10 bg-black sticky top-0 z-20">
+        <header className="h-14 md:h-16 flex items-center justify-between px-2.5 md:px-6 border-b border-white/10 bg-transparent sticky top-0 z-20">
           <div className="flex items-center gap-1.5 md:gap-3">
             <button 
               onClick={(e) => {
@@ -1975,7 +1977,7 @@ Responde al usuario: ${userText}`;
               className={`px-2.5 py-1.5 md:px-3.5 md:py-1.5 rounded-lg text-[8.5px] md:text-[9.5px] font-black tracking-widest uppercase transition-all flex items-center gap-1.5 ${
                 activeView === 'crm' 
                   ? 'bg-[#CCFF00] text-black shadow-[0_0_12px_#CCFF0044]' 
-                  : 'text-pink-300 hover:text-white hover:bg-pink-500/10'
+                  : 'text-lime-300 hover:text-white hover:bg-lime-500/10'
               }`}
             >
               <span>🎯 CRM</span>
@@ -2007,10 +2009,10 @@ Responde al usuario: ${userText}`;
 
             <button 
               onClick={() => setShowInstagramModal(true)} 
-              className="px-2 py-1.5 md:px-2.5 md:py-1.5 rounded-lg text-[8px] md:text-[9px] font-bold tracking-wider uppercase transition-all text-white/50 hover:text-pink-300 hover:bg-white/5 flex items-center gap-1 border-l border-white/10 pl-2"
+              className="px-2 py-1.5 md:px-2.5 md:py-1.5 rounded-lg text-[8px] md:text-[9px] font-bold tracking-wider uppercase transition-all text-white/50 hover:text-lime-300 hover:bg-white/5 flex items-center gap-1 border-l border-white/10 pl-2"
               title="Abrir configuración y analítica de Instagram Graph API"
             >
-              <Instagram size={12} className="text-pink-400" />
+              <Instagram size={12} className="text-lime-400" />
               <span className="hidden md:inline">API</span>
             </button>
           </div>
@@ -2055,7 +2057,7 @@ Responde al usuario: ${userText}`;
           <div className="absolute inset-x-0 bottom-0 top-16 z-30 bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-6 space-y-8 animate-in fade-in duration-300 select-none">
             {/* Cabecera de la Pantalla */}
             <div className="text-center space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 text-indigo-300 text-[9px] font-black uppercase tracking-[0.2em] animate-pulse">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-[9px] font-black uppercase tracking-[0.2em] animate-pulse">
                 <Globe size={10} className="animate-spin text-[#CCFF00]" />
                 <span>Búsqueda en Internet Activa</span>
               </div>
@@ -2089,7 +2091,7 @@ Responde al usuario: ${userText}`;
                       isCurrent 
                         ? 'border-[#CCFF00] bg-[#CCFF00]/5 shadow-[0_0_20px_#CCFF0015] scale-105' 
                         : isCompleted
-                          ? 'border-indigo-500/40 bg-indigo-500/5 opacity-70'
+                          ? 'border-emerald-500/40 bg-emerald-500/5 opacity-70'
                           : isInactiveInSingle
                             ? 'border-white/5 bg-white/[0.01] opacity-20'
                             : 'border-white/5 bg-white/[0.02] opacity-40'
@@ -2113,7 +2115,7 @@ Responde al usuario: ${userText}`;
                           Buscando...
                         </span>
                       ) : isCompleted ? (
-                        <span className="text-indigo-400 flex items-center gap-1">
+                        <span className="text-emerald-400 flex items-center gap-1">
                           ✅ Listo
                         </span>
                       ) : (
@@ -2145,7 +2147,7 @@ Responde al usuario: ${userText}`;
               </div>
               <div className="space-y-1 overflow-y-auto h-full scrollbar-hide select-text">
                 <p className="text-white/40">&gt; npm run agents:search --topic="{researchTopic || 'default'}" --agent="{researchAgent}"</p>
-                <p className="text-indigo-400">&gt; Conexión de red establecida con éxito. API key activa.</p>
+                <p className="text-emerald-400">&gt; Conexión de red establecida con éxito. API key activa.</p>
                 {researchAgent !== 'all' ? (
                   <>
                     <p>&gt; [SYS] Inicializando agente especializado: @{agentes.find(a => a.id === researchAgent || a.nickname === researchAgent)?.nickname}...</p>
@@ -2158,13 +2160,13 @@ Responde al usuario: ${userText}`;
                   <>
                     {researchProgress >= 0 && <p>&gt; [SYS] Inicializando sistema de agentes cognitivos...</p>}
                     {researchProgress >= 10 && <p>&gt; [SYS] @Programador ha iniciado búsqueda de IoT wearables y sensores...</p>}
-                    {researchProgress >= 20 && <p className="text-indigo-300">&gt; [OK] @Programador ha publicado su informe: "Tecnología en Gimnasios 2026"</p>}
+                    {researchProgress >= 20 && <p className="text-emerald-300">&gt; [OK] @Programador ha publicado su informe: "Tecnología en Gimnasios 2026"</p>}
                     {researchProgress >= 40 && <p>&gt; [SYS] @CommunityManager ha iniciado búsqueda de hashtags de TikTok e Instagram...</p>}
-                    {researchProgress >= 50 && <p className="text-indigo-300">&gt; [OK] @CommunityManager ha publicado su informe sobre tendencias virales.</p>}
+                    {researchProgress >= 50 && <p className="text-emerald-300">&gt; [OK] @CommunityManager ha publicado su informe sobre tendencias virales.</p>}
                     {researchProgress >= 60 && <p>&gt; [SYS] @Legal ha iniciado búsqueda de regulaciones biométricas...</p>}
                     {researchProgress >= 70 && <p className="text-[#CCFF00]">&gt; [OK] @Legal ha publicado su informe sobre privacidad de datos en fitness.</p>}
                     {researchProgress >= 80 && <p>&gt; [SYS] @Data ha iniciado análisis de mercado de competiciones HYROX y Pilates...</p>}
-                    {researchProgress >= 90 && <p className="text-indigo-300">&gt; [OK] @Data ha publicado su informe de cuota de mercado.</p>}
+                    {researchProgress >= 90 && <p className="text-emerald-300">&gt; [OK] @Data ha publicado su informe de cuota de mercado.</p>}
                     {researchProgress >= 98 && <p>&gt; [SYS] @Strategist ha iniciado planificación de operaciones boutique...</p>}
                     {researchProgress === 100 && (
                       <p className="text-white font-bold animate-pulse">&gt; [SUCCESS] Ronda completada. Sincronizando base de datos Supabase...</p>
@@ -2178,7 +2180,9 @@ Responde al usuario: ${userText}`;
         )}
  
         {/* CONTENIDO INTERNO EN BASE A LA VISTA */}
+        <div key={activeView} className="tj-view flex-1 min-h-0 flex flex-col">
         {activeView === 'office' ? (
+          <div className="tj-raw contents">
           <Office3D
             agentes={agentes}
             mensajes={mensajes}
@@ -2186,6 +2190,7 @@ Responde al usuario: ${userText}`;
             isSending={isSending}
             onSend={(agent, text) => sendChatText(`@${agent.nickname} ${text}`)}
           />
+          </div>
         ) : activeView === 'crm' ? (
           <InstagramCRMView 
             onAskBot={(question) => {
@@ -2198,7 +2203,7 @@ Responde al usuario: ${userText}`;
           <>
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-2.5 md:p-8 space-y-4 scrollbar-hide">
               {mensajes.map(m => (
-                <div key={m.id} className={`flex gap-3 max-w-3xl mx-auto animate-in items-start ${m.remitente_tipo === 'agente' ? 'bg-white/5 border border-white/5 p-3.5 rounded-lg' : ''}`}>
+                <div key={m.id} className={`flex gap-3 max-w-3xl mx-auto animate-in items-start ${m.remitente_tipo === 'agente' ? 'bg-white/5 border border-white/5 p-4 rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.06)]' : 'px-4'}`}>
                   <img 
                     src={m.remitente_tipo === 'agente' ? (agentes.find(a => a.id === m.remitente_id)?.avatar_url || '/avatars/programador.png') : '/avatars/jefe.png'} 
                     onClick={() => {
@@ -2214,8 +2219,8 @@ Responde al usuario: ${userText}`;
                     alt="" 
                   />
                   <div className="flex-1 min-w-0">
-                    <p className="text-[9px] font-bold text-white/40 uppercase mb-1">{m.remitente_tipo === 'agente' ? agentes.find(a => a.id === m.remitente_id)?.nombre : 'Jefe'}</p>
-                    <p className={`text-[12px] leading-relaxed break-words ${m.remitente_tipo === 'agente' ? 'text-[#CCFF00]/90' : 'text-white/80'}`}>{m.texto}</p>
+                    <p className={`text-[9px] font-bold uppercase mb-1 ${m.remitente_tipo === 'agente' ? 'text-[#CCFF00]' : 'text-white/45'}`}>{m.remitente_tipo === 'agente' ? agentes.find(a => a.id === m.remitente_id)?.nombre : 'Jefe'}</p>
+                    <p className={`text-[12px] leading-relaxed break-words ${m.remitente_tipo === 'agente' ? 'text-white/85' : 'text-white/80'}`}>{m.texto}</p>
                     {m.texto.toLowerCase().includes('foro') && (
                       <button
                         onClick={() => {
@@ -2243,7 +2248,7 @@ Responde al usuario: ${userText}`;
               )}
             </div>
 
-            <div className="p-2.5 md:p-6 bg-black border-t border-white/10">
+            <div className="p-2.5 md:p-6 bg-transparent border-t border-white/10">
                <form onSubmit={handleSend} className="max-w-2xl mx-auto relative">
                 {/* SUGERENCIAS DE MENCIÓN (@) */}
                 {showMentionSuggestions && filteredSuggestions.length > 0 && (
@@ -2335,7 +2340,7 @@ Responde al usuario: ${userText}`;
                   <button 
                     onClick={() => setShowResearchModal(true)}
                     disabled={isResearching}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[9px] tracking-wider uppercase transition-all shadow-[0_0_10px_#6366F133] disabled:opacity-50"
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[9px] tracking-wider uppercase transition-all shadow-[0_0_10px_#6366F133] disabled:opacity-50"
                   >
                     <Globe size={12} className={isResearching ? 'animate-spin' : ''} />
                     <span>{isResearching ? 'Investigando...' : 'Ronda de Investigación IA'}</span>
@@ -2565,7 +2570,7 @@ Responde al usuario: ${userText}`;
           </div>
         ) : (
           // NUEVA SECCIÓN: PLANIFICADOR DE TAREAS E INTEGRACIONES
-          <div className="flex-1 overflow-y-auto p-4 md:p-8 space-y-8 scrollbar-hide bg-[#030303] text-white">
+          <div className="flex-1 overflow-y-auto p-4 md:p-8 space-y-8 scrollbar-hide text-white">
             {/* CABECERA SECCIÓN TAREAS */}
             <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-white/10 pb-6">
               <div>
@@ -3009,6 +3014,7 @@ Responde al usuario: ${userText}`;
             </div>
           </div>
         )}
+        </div>
       </main>
 
       {/* MODAL CONFIGURACIÓN AGENTE */}
@@ -3230,7 +3236,7 @@ Responde al usuario: ${userText}`;
                     </div>
                     <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden border border-white/10 relative">
                       <div 
-                        className="h-full bg-gradient-to-r from-indigo-500 via-[#CCFF00] to-green-400 transition-all duration-500 rounded-full shadow-[0_0_10px_#CCFF00]" 
+                        className="h-full bg-gradient-to-r from-emerald-500 via-[#CCFF00] to-green-400 transition-all duration-500 rounded-full shadow-[0_0_10px_#CCFF00]" 
                         style={{ width: `${researchProgress}%` }}
                       />
                     </div>
@@ -3274,7 +3280,7 @@ Responde al usuario: ${userText}`;
                   </div>
                   <button 
                     onClick={runAllAgentsResearchRound}
-                    className="w-full bg-indigo-600 text-white font-black py-4 rounded text-[10px] tracking-widest hover:bg-indigo-500 transition-all uppercase flex items-center justify-center gap-2 shadow-[0_0_15px_#6366F122]"
+                    className="w-full bg-emerald-600 text-white font-black py-4 rounded text-[10px] tracking-widest hover:bg-emerald-500 transition-all uppercase flex items-center justify-center gap-2 shadow-[0_0_15px_#6366F122]"
                   >
                     <RefreshCw size={12} />
                     <span>{researchAgent === 'all' ? 'INICIAR RONDA COMPLETA' : 'INICIAR INVESTIGACIÓN'}</span>
@@ -3362,7 +3368,7 @@ Responde al usuario: ${userText}`;
             </button>
 
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-[#CCFF00] p-0.5 flex-shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-[#CCFF00] p-0.5 flex-shrink-0">
                 <div className="w-full h-full bg-black rounded-[10px] flex items-center justify-center">
                   <Zap size={18} className="text-[#CCFF00]" />
                 </div>

@@ -77,6 +77,8 @@ import {
   fetchInstagramInteractedUsers
 } from '../lib/instagram';
 import { supabase } from '../lib/supabase';
+import { CrmLiveContext, IntroSplash } from './crm/CrmFx';
+import { CrmSidebar, CrmMobileNav, CrmPageHeader, CrmHome, StatCards, StatItem, AgendaItem, CrmTab, greeting, STAT_ICONS } from './crm/CrmShell';
 
 export interface DailyAccountMetric {
   dia: string;
@@ -572,7 +574,10 @@ export const InstagramCRMView: React.FC<Props> = ({ onAskBot }) => {
     return saved ? JSON.parse(saved) : INITIAL_LEADS;
   });
   const [isLoadingMetrics, setIsLoadingMetrics] = useState(false);
-  const [activeTab, setActiveTab] = useState<'pipeline' | 'analytics' | 'content' | 'scripts' | 'unfollowers' | 'scout'>('content');
+  const [activeTab, setActiveTab] = useState<CrmTab>('inicio');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [showIntro, setShowIntro] = useState(() => !sessionStorage.getItem('tj_crm_intro_seen'));
+  const [isLive, setIsLive] = useState(() => !!sessionStorage.getItem('tj_crm_intro_seen'));
   const [statusFilter, setStatusFilter] = useState<string>('todos');
   const [searchQuery, setSearchQuery] = useState('');
   
@@ -1200,91 +1205,193 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
   const ov = data?.overview;
 
+  // ---------- Datos para el inicio y las tarjetas KPI ----------
+  const newLeadsCount = leads.filter(l => l.estado === 'nuevo').length;
+  const scheduledCount = leads.filter(l => l.estado === 'agendado').length;
+  const activeLeadsCount = leads.filter(l => l.estado !== 'frio' && l.estado !== 'cliente').length;
+  const heroPct = leads.length > 0
+    ? Math.round((leads.filter(l => l.estado === 'conversacion' || l.estado === 'agendado' || l.estado === 'cliente').length / leads.length) * 100)
+    : 0;
+
+  const hist = DAILY_ACCOUNT_HISTORY.slice(-14);
+  const pctChange = (a: number, b: number) => (a > 0 ? ((b - a) / a) * 100 : 0);
+  const sumOf = (arr: DailyAccountMetric[], k: keyof DailyAccountMetric) => arr.reduce((acc, d) => acc + (Number(d[k]) || 0), 0);
+  const last7 = hist.slice(-7);
+  const prev7 = hist.slice(-14, -7);
+
+  const statItems: StatItem[] = [
+    {
+      label: 'Seguidores',
+      sub: `+${sumOf(hist, 'seguidoresNuevos')} en 14 días`,
+      value: (ov?.followersCount ?? 14820).toLocaleString('es-ES'),
+      change: pctChange(hist[0]?.seguidores ?? 0, hist[hist.length - 1]?.seguidores ?? 0),
+      icon: STAT_ICONS.Users,
+      spark: hist.map(d => d.seguidores),
+    },
+    {
+      label: 'Alcance · 28 días',
+      sub: `${(ov?.weeklyImpressions ?? 112300).toLocaleString('es-ES')} impresiones`,
+      value: (ov?.weeklyReach ?? 68450).toLocaleString('es-ES'),
+      change: pctChange(sumOf(prev7, 'alcance'), sumOf(last7, 'alcance')),
+      icon: STAT_ICONS.Eye,
+      spark: hist.map(d => d.alcance),
+    },
+    {
+      label: 'Pipeline CRM',
+      sub: `${leads.length} prospectos en curso`,
+      value: `€${totalPipelineValue.toLocaleString('es-ES')}`,
+      change: pctChange(sumOf(prev7, 'leadsDms'), sumOf(last7, 'leadsDms')),
+      icon: STAT_ICONS.Euro,
+      spark: hist.map(d => d.leadsDms),
+      accent: true,
+    },
+    {
+      label: 'Tasa de cierre',
+      sub: `${activeClients} ${activeClients === 1 ? 'socio convertido' : 'socios convertidos'}`,
+      value: `${conversionRate}%`,
+      icon: STAT_ICONS.Target,
+      spark: hist.map(d => d.leadsDms),
+    },
+  ];
+
+  const estadoOrden: Record<InstagramLead['estado'], number> = { agendado: 0, conversacion: 1, nuevo: 2, cliente: 3, frio: 4 };
+  const estadoColor: Record<InstagramLead['estado'], string> = {
+    agendado: '#CCFF00',
+    conversacion: '#34d399',
+    nuevo: '#FFFFFF',
+    cliente: '#CCFF00',
+    frio: '#6b7280',
+  };
+  const agendaItems: AgendaItem[] = leads
+    .filter(l => l.estado !== 'frio' && l.estado !== 'cliente')
+    .sort((a, b) => estadoOrden[a.estado] - estadoOrden[b.estado])
+    .map(l => ({
+      id: l.id,
+      time: new Date(l.ultimo_contacto).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+      title: l.nombre,
+      sub: `${l.interes} · ${l.origen}`,
+      color: estadoColor[l.estado],
+    }));
+
+  const todayLabel = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const attention = newLeadsCount + inNegotiation;
+  const askAudit = () =>
+    onAskBot("@InstaAnalyst Realiza una AUDITORÍA INTEGRAL 360° de la cuenta @tsteam.fit (https://www.instagram.com/tsteam.fit/): analiza salud de seguidores, ratio de engagement, rendimiento de los últimos Reels/Posts, retención en los primeros 3 segundos, conversión de DMs a clientes agendados y entrega un plan de acción estratégico de 7 días con 3 ganchos virales.");
+  const btnNewLead = (
+    <button onClick={() => setShowAddLeadModal(true)} className="crm-btn-primary">
+      <Plus size={15} /> Nuevo prospecto
+    </button>
+  );
+  const btnAudit = (
+    <button onClick={askAudit} className="crm-btn-ghost">
+      <Sparkles size={14} className="text-[#CCFF00]" /> Auditar con IA
+    </button>
+  );
+
+  const pageHeader: { title: React.ReactNode; subtitle: React.ReactNode; actions?: React.ReactNode } = (() => {
+    switch (activeTab) {
+      case 'inicio':
+        return {
+          title: <>{greeting()}, TJ</>,
+          subtitle: <span className="first-letter:uppercase inline-block">{todayLabel} · {attention} {attention === 1 ? 'cosa necesita' : 'cosas necesitan'} tu atención</span>,
+          actions: <>{btnAudit}{btnNewLead}</>,
+        };
+      case 'analytics':
+        return {
+          title: 'Analítica',
+          subtitle: 'Seguidores, alcance y conversión de @tsteam.fit, día a día',
+          actions: btnAudit,
+        };
+      case 'content':
+        return { title: 'Contenido', subtitle: 'Tus Reels y posts con mejor rendimiento', actions: btnAudit };
+      case 'pipeline':
+        return {
+          title: 'Pipeline',
+          subtitle: `${leads.length} prospectos · ${inNegotiation} en negociación · €${totalPipelineValue.toLocaleString('es-ES')} en juego`,
+          actions: btnNewLead,
+        };
+      case 'scout':
+        return {
+          title: 'Cazador B2B',
+          subtitle: `${coachProspects.length} coaches y clientes potenciales detectados por @CoachScout`,
+          actions: (
+            <button
+              onClick={() => onAskBot("@CoachScout Busca 3 nuevos perfiles de entrenadores personales en España o Latinoamérica con entre 1.000 y 3.500 seguidores que estén llevando asesorías por WhatsApp para ofrecerles la app de TJ FitLab. Redacta el primer mensaje de contacto (DM) sin sonar invasivo.")}
+              className="crm-btn-primary"
+            >
+              <Compass size={15} /> Buscar coaches
+            </button>
+          ),
+        };
+      case 'scripts':
+        return {
+          title: 'Guiones & Edits',
+          subtitle: 'Ideas y guiones virales con @ReelArchitect',
+          actions: (
+            <button
+              onClick={() => onAskBot("@ReelArchitect Crea un guión viral para @tsteam.fit basado en la Regla del 3 y el entrenamiento de fuerza vs running. Dame: Gancho de 3s, estructura de B-Roll, música en tendencia y CTA para captar asesorías por DM.")}
+              className="crm-btn-primary"
+            >
+              <Film size={15} /> Guion con IA
+            </button>
+          ),
+        };
+      case 'unfollowers':
+        return {
+          title: 'No me siguen',
+          subtitle: `${nonFollowers.filter(n => !n.unfollowed).length} cuentas que sigues y no te devuelven el follow`,
+        };
+    }
+  })();
+
   return (
-    <div className="flex-1 overflow-y-auto p-3 md:p-6 space-y-6 scrollbar-hide bg-[#050505] text-white">
-      
-      {/* CABECERA PRINCIPAL DEL CRM */}
-      <div className="max-w-7xl mx-auto flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-white/10 pb-5">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] flex items-center justify-center shadow-lg shadow-pink-500/20 border border-white/20">
-            <Instagram size={24} className="text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-lg md:text-xl font-black uppercase tracking-tight text-white">
-                Instagram <span className="text-[#CCFF00]">CRM & Growth Hub</span>
-              </h1>
-              <a 
-                href="https://www.instagram.com/tsteam.fit/" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="px-2.5 py-0.5 rounded-full text-[8.5px] font-black uppercase tracking-widest bg-pink-500/20 text-pink-300 border border-pink-500/30 hover:bg-pink-500/30 hover:text-white transition-all flex items-center gap-1"
-                title="Abrir perfil oficial @tsteam.fit"
-              >
-                <span>@tsteam.fit</span>
-                <ExternalLink size={9} />
-              </a>
-              <span className={`px-2.5 py-0.5 rounded-full text-[8.5px] font-black uppercase tracking-widest ${data?.isConnectedRealApi ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-white/5 text-white/50 border border-white/10'}`}>
-                {data?.isConnectedRealApi ? '● Meta API 100% Conectada' : '○ Modo @tsteam.fit'}
-              </span>
-            </div>
-            <p className="text-[10px] text-white/50 font-mono mt-0.5">
-              Gestión de prospectos de DMs, embudos de conversión y analítica integral 360° con @InstaAnalyst
-            </p>
-          </div>
-        </div>
+    <CrmLiveContext.Provider value={isLive}>
+    <div className={`crm-root tj-glass flex-1 min-h-0 flex overflow-hidden ${isLive ? 'is-live' : ''}`}>
+      {showIntro && (
+        <IntroSplash
+          onReveal={() => setIsLive(true)}
+          onDone={() => {
+            setShowIntro(false);
+            sessionStorage.setItem('tj_crm_intro_seen', '1');
+          }}
+        />
+      )}
 
-        {/* ACCIONES DE CABECERA */}
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <button
-            onClick={() => onAskBot("@InstaAnalyst Realiza una AUDITORÍA INTEGRAL 360° de la cuenta @tsteam.fit (https://www.instagram.com/tsteam.fit/): analiza salud de seguidores, ratio de engagement, rendimiento de los últimos Reels/Posts, retención en los primeros 3 segundos, conversión de DMs a clientes agendados y entrega un plan de acción estratégico de 7 días con 3 ganchos virales.")}
-            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 hover:opacity-90 text-white font-black text-[10px] uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-[0_0_15px_rgba(221,42,123,0.3)] border border-pink-400/30"
-          >
-            <Sparkles size={13} className="text-[#CCFF00]" />
-            <span>Auditar @tsteam.fit con IA</span>
-          </button>
+      <div className="relative z-10 flex-1 min-w-0 flex gap-3 md:gap-4 p-2 md:p-3">
+        <CrmSidebar
+          activeTab={activeTab}
+          onTab={setActiveTab}
+          collapsed={sidebarCollapsed}
+          onToggle={() => setSidebarCollapsed(c => !c)}
+          onAskBot={onAskBot}
+          onEditData={() => setShowEditMetricsModal(true)}
+          onToken={() => setShowApiConfig(v => !v)}
+          tokenOpen={showApiConfig}
+          onSync={loadMetrics}
+          syncing={isLoadingMetrics}
+          connected={!!data?.isConnectedRealApi}
+          counts={{
+            newLeads: newLeadsCount,
+            coaches: coachProspects.length,
+            nonFollowers: nonFollowers.filter(n => !n.unfollowed).length,
+          }}
+          profile={{
+            username: ov?.username || 'tsteam.fit',
+            name: (ov?.name || 'TS Team Fit').split('|')[0].trim(),
+            picture: '/logo-tjo.jpg',
+          }}
+        />
 
-          <button
-            onClick={() => setShowEditMetricsModal(true)}
-            className="px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 bg-white/5 text-white/80 border border-white/10 hover:text-[#CCFF00] hover:border-[#CCFF00]/40"
-            title="Ajustar o cargar métricas reales directamente"
-          >
-            <Edit3 size={13} className="text-[#CCFF00]" />
-            <span>Editar Datos Reales</span>
-          </button>
+        <main className="crm-main crm-glass-panel crm-anim-main flex-1 min-w-0 overflow-y-auto scrollbar-hide p-4 md:p-7 space-y-6">
+          <CrmMobileNav activeTab={activeTab} onTab={setActiveTab} />
 
-          <button
-            onClick={() => setShowApiConfig(!showApiConfig)}
-            className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 border ${showApiConfig ? 'bg-[#CCFF00] text-black border-[#CCFF00]' : 'bg-white/5 text-white/80 border-white/10 hover:text-white hover:bg-white/10'}`}
-          >
-            <Key size={13} />
-            <span>Token API Meta</span>
-          </button>
-
-          <button
-            onClick={() => setShowAddLeadModal(true)}
-            className="px-4 py-2 rounded-xl bg-[#CCFF00] hover:bg-white text-black font-black text-[10px] uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-[0_0_15px_#CCFF0033]"
-          >
-            <Plus size={14} />
-            <span>Nuevo Prospecto</span>
-          </button>
-
-          <button
-            onClick={loadMetrics}
-            disabled={isLoadingMetrics}
-            className="p-2 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-[#CCFF00] hover:border-[#CCFF00]/40 transition-all disabled:opacity-40"
-            title="Sincronizar métricas en tiempo real"
-          >
-            <RefreshCw size={15} className={isLoadingMetrics ? 'animate-spin text-[#CCFF00]' : ''} />
-          </button>
-        </div>
-      </div>
+          <CrmPageHeader pageKey={activeTab} title={pageHeader.title} subtitle={pageHeader.subtitle} actions={pageHeader.actions} />
 
       {/* PANEL DESPLEGABLE: CONFIGURACIÓN META GRAPH API */}
       {showApiConfig && (
-        <div className="max-w-7xl mx-auto p-5 rounded-2xl bg-black/90 border border-indigo-500/40 shadow-2xl space-y-4 animate-in slide-in-from-top-2 duration-200">
+        <div className="max-w-7xl mx-auto p-5 rounded-2xl bg-black/90 border border-lime-500/40 shadow-2xl space-y-4 animate-in slide-in-from-top-2 duration-200">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-indigo-400 font-bold text-xs uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-lime-400 font-bold text-xs uppercase tracking-wider">
               <Key size={15} />
               <span>Conexión Directa con Instagram Graph API (Meta Developers)</span>
             </div>
@@ -1308,7 +1415,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
                 placeholder="EAABw..."
-                className="w-full bg-white/5 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:border-indigo-500 font-mono outline-none"
+                className="w-full bg-white/5 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:border-lime-500 font-mono outline-none"
               />
               <span className="text-[8px] text-white/30 mt-1 block">Permisos recomendados: instagram_basic, instagram_manage_insights</span>
             </div>
@@ -1322,7 +1429,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                 value={accountIdInput}
                 onChange={(e) => setAccountIdInput(e.target.value)}
                 placeholder="Ej: 17841405309211111"
-                className="w-full bg-white/5 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:border-indigo-500 font-mono outline-none"
+                className="w-full bg-white/5 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:border-lime-500 font-mono outline-none"
               />
               <span className="text-[8px] text-white/30 mt-1 block">Tu ID de Instagram Business vinculado a tu Fan Page</span>
             </div>
@@ -1339,7 +1446,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
               <button
                 type="submit"
                 disabled={isTestingApi}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 disabled:opacity-50"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-lime-600 hover:bg-lime-500 text-white text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-lg shadow-lime-600/30 disabled:opacity-50"
               >
                 <Zap size={13} />
                 <span>{isTestingApi ? 'Verificando con Meta...' : 'Probar & Guardar Conexión'}</span>
@@ -1349,156 +1456,24 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
         </div>
       )}
 
-      {/* METRICAS SUMMARY BAR (TOP CRM & SOCIAL KPIs) */}
-      <div className="max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
-        
-        {/* Total Seguidores */}
-        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-pink-500/30 transition-all">
-          <div className="flex justify-between items-start mb-1.5">
-            <span className="text-[8.5px] font-black uppercase tracking-widest text-white/40">Seguidores</span>
-            <div className="p-1.5 rounded-lg bg-pink-500/10 text-pink-400">
-              <Users size={14} />
-            </div>
-          </div>
-          <div className="text-xl md:text-2xl font-black text-white font-mono">{ov?.followersCount.toLocaleString() || '14,820'}</div>
-          <div className="text-[9px] text-green-400 mt-1 flex items-center gap-1 font-mono">
-            <span>+480</span>
-            <span className="text-white/40">este mes (+3.4%)</span>
-          </div>
-        </div>
 
-        {/* Engagement Rate */}
-        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-[#CCFF00]/30 transition-all">
-          <div className="flex justify-between items-start mb-1.5">
-            <span className="text-[8.5px] font-black uppercase tracking-widest text-white/40">Engagement Rate</span>
-            <div className="p-1.5 rounded-lg bg-[#CCFF00]/10 text-[#CCFF00]">
-              <TrendingUp size={14} />
-            </div>
-          </div>
-          <div className="text-xl md:text-2xl font-black text-[#CCFF00] font-mono">{ov?.engagementRate || 4.92}%</div>
-          <div className="text-[9px] text-[#CCFF00]/80 mt-1 flex items-center gap-1 font-mono">
-            <span>2.5x</span>
-            <span className="text-white/40">sobre media fitness</span>
-          </div>
-        </div>
+          <div key={activeTab} className="crm-page space-y-6">
+            {activeTab === 'inicio' && (
+              <CrmHome
+                heroPct={heroPct}
+                activeLeads={activeLeadsCount}
+                negotiating={inNegotiation}
+                engagement={ov?.engagementRate ?? 4.92}
+                conversionRate={conversionRate}
+                scheduled={scheduledCount}
+                stats={statItems}
+                agenda={agendaItems}
+                onPipeline={() => setActiveTab('pipeline')}
+                onAddLead={() => setShowAddLeadModal(true)}
+              />
+            )}
 
-        {/* Alcance Mensual */}
-        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-indigo-500/30 transition-all">
-          <div className="flex justify-between items-start mb-1.5">
-            <span className="text-[8.5px] font-black uppercase tracking-widest text-white/40">Alcance (Reach 28d)</span>
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400">
-              <Eye size={14} />
-            </div>
-          </div>
-          <div className="text-xl md:text-2xl font-black text-white font-mono">{ov?.weeklyReach.toLocaleString() || '68,450'}</div>
-          <div className="text-[9px] text-indigo-300 mt-1 font-mono">
-            <span>{ov?.weeklyImpressions.toLocaleString() || '112,300'} impresiones</span>
-          </div>
-        </div>
-
-        {/* Valor Pipeline CRM */}
-        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-emerald-500/30 transition-all">
-          <div className="flex justify-between items-start mb-1.5">
-            <span className="text-[8.5px] font-black uppercase tracking-widest text-white/40">Pipeline CRM</span>
-            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-              <DollarSign size={14} />
-            </div>
-          </div>
-          <div className="text-xl md:text-2xl font-black text-emerald-400 font-mono">€{totalPipelineValue.toLocaleString()}</div>
-          <div className="text-[9px] text-white/40 mt-1 font-mono">
-            <span>{leads.length} prospectos en curso</span>
-          </div>
-        </div>
-
-        {/* Tasa Conversión DM a Cliente */}
-        <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 relative overflow-hidden group hover:border-amber-500/30 transition-all col-span-2 lg:col-span-1">
-          <div className="flex justify-between items-start mb-1.5">
-            <span className="text-[8.5px] font-black uppercase tracking-widest text-white/40">Tasa de Cierre</span>
-            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
-              <Target size={14} />
-            </div>
-          </div>
-          <div className="text-xl md:text-2xl font-black text-amber-300 font-mono">{conversionRate}%</div>
-          <div className="text-[9px] text-white/40 mt-1 font-mono">
-            <span>{activeClients} socios convertidos</span>
-          </div>
-        </div>
-
-      </div>
-
-      {/* PESTAÑAS DE VISTA: PIPELINE CRM vs ESTADÍSTICAS vs RENDIMIENTO CONTENIDO vs ESTUDIO GUIONES */}
-      <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-stretch md:items-center justify-between border-b border-white/10 pb-3 gap-2.5">
-        <div className="flex bg-white/5 rounded-xl p-1 border border-white/10 overflow-x-auto scrollbar-hide max-w-full gap-1">
-          <button
-            onClick={() => setActiveTab('pipeline')}
-            className={`px-3 py-1.5 rounded-lg text-[8.5px] md:text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap ${activeTab === 'pipeline' ? 'bg-[#CCFF00] text-black shadow-[0_0_10px_#CCFF0033]' : 'text-white/60 hover:text-white'}`}
-          >
-            <Layers size={13} />
-            <span>Pipeline Leads ({leads.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('analytics')}
-            className={`px-3 py-1.5 rounded-lg text-[8.5px] md:text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap ${activeTab === 'analytics' ? 'bg-[#CCFF00] text-black shadow-[0_0_10px_#CCFF0033]' : 'text-white/60 hover:text-white'}`}
-          >
-            <Activity size={13} />
-            <span>📈 Gráfica Diaria & Métricas</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('content')}
-            className={`px-3 py-1.5 rounded-lg text-[8.5px] md:text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap ${activeTab === 'content' ? 'bg-[#CCFF00] text-black shadow-[0_0_10px_#CCFF0033]' : 'text-white/60 hover:text-white'}`}
-          >
-            <Sparkles size={13} />
-            <span>Top Reels & Posts</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('scripts')}
-            className={`px-3 py-1.5 rounded-lg text-[8.5px] md:text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap ${activeTab === 'scripts' ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-[0_0_12px_rgba(221,42,123,0.4)]' : 'text-pink-300 hover:text-white hover:bg-pink-500/10'}`}
-          >
-            <Film size={13} />
-            <span>🎬 Guiones & Edits</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('unfollowers')}
-            className={`px-3 py-1.5 rounded-lg text-[8.5px] md:text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap ${activeTab === 'unfollowers' ? 'bg-red-500 text-white shadow-[0_0_12px_rgba(239,68,68,0.5)]' : 'text-red-300 hover:text-white hover:bg-red-500/10'}`}
-          >
-            <UserX size={13} />
-            <span>🚫 No Me Siguen ({nonFollowers.filter(n => !n.unfollowed).length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('scout')}
-            className={`px-3 py-1.5 rounded-lg text-[8.5px] md:text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap ${activeTab === 'scout' ? 'bg-[#CCFF00] text-black shadow-[0_0_12px_rgba(204,255,0,0.5)]' : 'text-[#CCFF00] hover:text-white hover:bg-[#CCFF00]/10 border border-[#CCFF00]/20'}`}
-          >
-            <Compass size={13} />
-            <span>🎯 Cazador B2B & Clientes ({coachProspects.length})</span>
-            <span className="px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[6.5px] font-mono font-bold hidden sm:inline">💰 VENTAS</span>
-          </button>
-        </div>
-
-        {/* ACCIÓN ASISTENTE IA INSTAGRAM & GUIONISTA & SCOUT */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide shrink-0">
-          <button
-            onClick={() => onAskBot("@CoachScout Busca 3 nuevos perfiles de entrenadores personales en España o Latinoamérica con entre 1.000 y 3.500 seguidores que estén llevando asesorías por WhatsApp para ofrecerles la app de TJ FitLab. Redacta el primer mensaje de contacto (DM) sin sonar invasivo.")}
-            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-lime-500 to-emerald-600 border border-lime-400/40 text-black font-black text-[8.5px] md:text-[9px] uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-[0_0_10px_rgba(204,255,0,0.3)] shrink-0"
-          >
-            <Compass size={12} className="text-black" />
-            <span>+ Buscar Coaches @CoachScout</span>
-          </button>
-
-          <button
-            onClick={() => onAskBot("@ReelArchitect Crea un guión viral para @tsteam.fit basado en la Regla del 3 y el entrenamiento de fuerza vs running. Dame: Gancho de 3s, estructura de B-Roll, música en tendencia y CTA para captar asesorías por DM.")}
-            className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 border border-pink-400/40 text-white text-[8.5px] md:text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1 shadow-[0_0_10px_rgba(221,42,123,0.3)] shrink-0"
-            title="Guión con ReelArchitect"
-          >
-            <Film size={11} className="text-[#CCFF00]" />
-            <span className="hidden sm:inline">Guión IA</span>
-          </button>
-        </div>
-      </div>
+            {activeTab === 'analytics' && <StatCards items={statItems} />}
 
       {/* ============================================================ */}
       {/* VISTA 1: PIPELINE CRM DE PROSPECTOS */}
@@ -1536,8 +1511,8 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredLeads.map((lead) => {
               const statusColors = {
-                nuevo: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-                conversacion: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+                nuevo: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+                conversacion: 'bg-lime-500/20 text-lime-300 border-lime-500/30',
                 agendado: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
                 cliente: 'bg-green-500/20 text-green-300 border-green-500/30',
                 frio: 'bg-white/10 text-white/40 border-white/10'
@@ -1557,7 +1532,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                           href={`https://instagram.com/${lead.instagram_user}`} 
                           target="_blank" 
                           rel="noreferrer"
-                          className="text-[10px] text-pink-400 hover:underline flex items-center gap-1 font-mono mt-0.5"
+                          className="text-[10px] text-lime-400 hover:underline flex items-center gap-1 font-mono mt-0.5"
                         >
                           @{lead.instagram_user} <ExternalLink size={10} />
                         </a>
@@ -1621,7 +1596,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                           onClick={() => {
                             onAskBot(`@InstaAnalyst Recomiéndame un mensaje persuasivo personalizado para contactar por Instagram a @${lead.instagram_user} (${lead.nombre}), quien está interesado en "${lead.interes}" y provino de "${lead.origen}".`);
                           }}
-                          className="p-2 rounded-lg bg-pink-500/10 text-pink-400 hover:bg-pink-500 hover:text-white transition-all"
+                          className="p-2 rounded-lg bg-lime-500/10 text-lime-400 hover:bg-lime-500 hover:text-white transition-all"
                           title="Generar Copy Personalizado con IA"
                         >
                           <Sparkles size={12} />
@@ -1678,7 +1653,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     href="https://www.instagram.com/tsteam.fit/" 
                     target="_blank" 
                     rel="noopener noreferrer" 
-                    className="px-2 py-0.5 rounded bg-pink-500/20 border border-pink-500/30 text-pink-300 hover:text-white text-[9px] font-black font-mono flex items-center gap-1"
+                    className="px-2 py-0.5 rounded bg-lime-500/20 border border-lime-500/30 text-lime-300 hover:text-white text-[9px] font-black font-mono flex items-center gap-1"
                   >
                     <span>OFICIAL @tsteam.fit</span>
                     <ExternalLink size={9} />
@@ -1822,9 +1797,9 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 gap-1">
                       {[
                         { id: 'seguidores', label: '👥 Seguidores', color: 'text-[#CCFF00]' },
-                        { id: 'alcance', label: '🚀 Alcance', color: 'text-pink-400' },
+                        { id: 'alcance', label: '🚀 Alcance', color: 'text-lime-400' },
                         { id: 'guardados', label: '💾 Saves', color: 'text-amber-400' },
-                        { id: 'leads', label: '💬 DMs/Leads', color: 'text-cyan-400' }
+                        { id: 'leads', label: '💬 DMs/Leads', color: 'text-emerald-400' }
                       ].map((m) => (
                         <button
                           key={m.id}
@@ -1870,7 +1845,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     <span className="text-[7.5px] font-black uppercase tracking-widest text-white/40 block">
                       Día con Mayor Pico
                     </span>
-                    <div className="text-lg md:text-xl font-black text-pink-400 font-mono mt-0.5">
+                    <div className="text-lg md:text-xl font-black text-lime-400 font-mono mt-0.5">
                       {bestDay.dia}
                     </div>
                     <span className="text-[8px] text-white/50 font-mono truncate block">
@@ -1910,7 +1885,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                         </div>
                         <div>
                           <span className="text-white/40 block">Alcance Diario:</span>
-                          <strong className="text-pink-400">{hoveredDataPoint.alcance.toLocaleString()}</strong>
+                          <strong className="text-lime-400">{hoveredDataPoint.alcance.toLocaleString()}</strong>
                         </div>
                         <div>
                           <span className="text-white/40 block">Guardados (Saves):</span>
@@ -1918,11 +1893,11 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                         </div>
                         <div>
                           <span className="text-white/40 block">Leads / DMs:</span>
-                          <strong className="text-cyan-400">{hoveredDataPoint.leadsDms}</strong>
+                          <strong className="text-emerald-400">{hoveredDataPoint.leadsDms}</strong>
                         </div>
                       </div>
                       {hoveredDataPoint.reelTitulo && (
-                        <div className="text-[8px] font-mono text-purple-300 pt-1 border-t border-white/10 flex items-center gap-1">
+                        <div className="text-[8px] font-mono text-lime-300 pt-1 border-t border-white/10 flex items-center gap-1">
                           <Film size={10} className="text-[#CCFF00]" />
                           <span>Reel: <strong>"{hoveredDataPoint.reelTitulo}"</strong></span>
                         </div>
@@ -2072,7 +2047,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                             className="flex flex-col items-center justify-end h-full group cursor-pointer"
                           >
                             {item.reelTitulo && (
-                              <span className="text-[7px] text-pink-400 mb-0.5 group-hover:scale-125 transition-transform">
+                              <span className="text-[7px] text-lime-400 mb-0.5 group-hover:scale-125 transition-transform">
                                 🎬
                               </span>
                             )}
@@ -2081,7 +2056,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                                 isHovered
                                   ? 'bg-[#CCFF00] shadow-[0_0_8px_#CCFF00]'
                                   : item.destacado
-                                  ? 'bg-gradient-to-t from-pink-500 to-[#CCFF00]'
+                                  ? 'bg-gradient-to-t from-lime-500 to-[#CCFF00]'
                                   : 'bg-white/10 group-hover:bg-white/30'
                               }`}
                               style={{ height: `${barHeightPercent}%` }}
@@ -2134,7 +2109,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
             <div className="p-5 rounded-2xl bg-[#090909] border border-white/10 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2">
-                  <Users size={14} className="text-pink-400" />
+                  <Users size={14} className="text-lime-400" />
                   Demografía Principal
                 </h3>
                 <span className="text-[8px] font-mono text-white/40">Meta Insights</span>
@@ -2146,7 +2121,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     <span className="text-white font-bold">54%</span>
                   </div>
                   <div className="h-2 bg-white/5 rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-pink-500 to-[#CCFF00] w-[54%] rounded-full"></div>
+                    <div className="h-full bg-gradient-to-r from-lime-500 to-[#CCFF00] w-[54%] rounded-full"></div>
                   </div>
                 </div>
 
@@ -2156,7 +2131,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     <span className="text-white font-bold">28%</span>
                   </div>
                   <div className="h-2 bg-white/5 rounded-full overflow-hidden">
-                    <div className="h-full bg-indigo-500 w-[28%] rounded-full"></div>
+                    <div className="h-full bg-lime-500 w-[28%] rounded-full"></div>
                   </div>
                 </div>
 
@@ -2166,7 +2141,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     <span className="text-white font-bold">18%</span>
                   </div>
                   <div className="h-2 bg-white/5 rounded-full overflow-hidden">
-                    <div className="h-full bg-purple-500 w-[18%] rounded-full"></div>
+                    <div className="h-full bg-lime-500 w-[18%] rounded-full"></div>
                   </div>
                 </div>
               </div>
@@ -2196,7 +2171,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                 </div>
                 <div className="flex justify-between p-2 rounded-lg bg-white/[0.02] border border-white/5">
                   <span className="text-white/80">4. LATAM (CDMX, Bogotá)</span>
-                  <span className="text-indigo-400 font-bold">14.6%</span>
+                  <span className="text-lime-400 font-bold">14.6%</span>
                 </div>
               </div>
             </div>
@@ -2205,13 +2180,13 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
             <div className="p-5 rounded-2xl bg-[#090909] border border-white/10 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2">
-                  <Clock size={14} className="text-cyan-400" />
+                  <Clock size={14} className="text-emerald-400" />
                   Pico de Interacción
                 </h3>
                 <span className="text-[8px] font-mono text-white/40">CET Time</span>
               </div>
               <div className="space-y-3">
-                <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-300">
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
                   <div className="text-base font-black font-mono">19:30 - 21:00 CET</div>
                   <div className="text-[9px] text-white/60 mt-0.5">Ventana de mayor retención de Reels y apertura de DMs</div>
                 </div>
@@ -2236,7 +2211,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-black uppercase tracking-wider text-white">Ficha de Rendimiento por Publicación & Reel</h3>
-                <span className="px-2 py-0.5 rounded bg-pink-500/20 text-pink-300 text-[8px] font-mono font-bold">@tsteam.fit</span>
+                <span className="px-2 py-0.5 rounded bg-lime-500/20 text-lime-300 text-[8px] font-mono font-bold">@tsteam.fit</span>
               </div>
               <p className="text-[10px] text-white/40 font-mono mt-0.5">Diagnóstico del algoritmo 2026: Guardados (Saves), Compartidos (Shares), ER y Retención</p>
             </div>
@@ -2258,7 +2233,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
               return (
                 <div
                   key={m.id}
-                  className="p-5 rounded-2xl bg-[#090909] border border-white/10 hover:border-pink-500/30 transition-all flex flex-col justify-between space-y-4 group shadow-xl relative overflow-hidden"
+                  className="p-5 rounded-2xl bg-[#090909] border border-white/10 hover:border-lime-500/30 transition-all flex flex-col justify-between space-y-4 group shadow-xl relative overflow-hidden"
                 >
                   <div className="flex flex-col sm:flex-row gap-4">
                     <div 
@@ -2294,7 +2269,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                           </span>
 
                           {hasHighSaves && (
-                            <span className="px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono bg-pink-500/20 text-pink-300 border border-pink-500/30 flex items-center gap-1">
+                            <span className="px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono bg-lime-500/20 text-lime-300 border border-lime-500/30 flex items-center gap-1">
                               <Bookmark size={9} />
                               {saveToLikeRatio}% Guardado
                             </span>
@@ -2318,14 +2293,14 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                           <span className="text-[7px] text-white/30 uppercase mt-0.5">Likes</span>
                         </div>
                         <div className="flex flex-col items-center justify-center p-1 rounded bg-black/40 text-white/80">
-                          <span className="text-blue-400 font-bold flex items-center gap-1"><MessageCircle size={10} /> {m.commentsCount}</span>
+                          <span className="text-emerald-400 font-bold flex items-center gap-1"><MessageCircle size={10} /> {m.commentsCount}</span>
                           <span className="text-[7px] text-white/30 uppercase mt-0.5">Coments</span>
                         </div>
                         <div className="flex flex-col items-center justify-center p-1 rounded bg-black/40 text-[#CCFF00]">
                           <span className="font-bold flex items-center gap-1"><Bookmark size={10} /> {m.savedCount}</span>
                           <span className="text-[7px] text-white/30 uppercase mt-0.5">Saves</span>
                         </div>
-                        <div className="flex flex-col items-center justify-center p-1 rounded bg-black/40 text-pink-300">
+                        <div className="flex flex-col items-center justify-center p-1 rounded bg-black/40 text-lime-300">
                           <span className="font-bold flex items-center gap-1"><Share2 size={10} /> {m.sharesCount}</span>
                           <span className="text-[7px] text-white/30 uppercase mt-0.5">Shares</span>
                         </div>
@@ -2356,7 +2331,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => onAskBot(`@ReelArchitect A partir del Reel de @tsteam.fit ("${m.caption.slice(0, 90)}..."), crea un nuevo guión viral 2.0 con un gancho de 3 segundos mejorado, formato de cortes rápidos para CapCut y llamada a la acción para captar asesorías por DM.`)}
-                        className="px-2.5 py-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 text-[8.5px] font-black uppercase tracking-wider transition-all border border-purple-500/30 flex items-center gap-1"
+                        className="px-2.5 py-1.5 rounded-lg bg-lime-500/10 hover:bg-lime-500/20 text-lime-300 text-[8.5px] font-black uppercase tracking-wider transition-all border border-lime-500/30 flex items-center gap-1"
                         title="Crear guión derivado con ReelArchitect"
                       >
                         <Film size={10} />
@@ -2367,7 +2342,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                         href={m.permalink}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1.5 rounded-lg bg-white/5 text-white/40 hover:text-pink-400 hover:bg-pink-500/10 transition-all border border-white/5"
+                        className="p-1.5 rounded-lg bg-white/5 text-white/40 hover:text-lime-400 hover:bg-lime-500/10 transition-all border border-white/5"
                         title="Ver Reel en Instagram"
                       >
                         <ExternalLink size={12} />
@@ -2388,10 +2363,10 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
         <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300">
           
           {/* Header del Estudio de Guiones */}
-          <div className="p-5 rounded-2xl bg-gradient-to-r from-[#0E0E12] via-[#140E1B] to-[#0A1210] border border-pink-500/20 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="p-5 rounded-2xl bg-gradient-to-r from-[#0E0E12] via-[#140E1B] to-[#0A1210] border border-lime-500/20 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30 text-[9px] font-black uppercase tracking-widest font-mono flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full bg-lime-500/20 text-lime-300 border border-lime-500/30 text-[9px] font-black uppercase tracking-widest font-mono flex items-center gap-1">
                   <Film size={11} />
                   @ReelArchitect AI Studio
                 </span>
@@ -2446,7 +2421,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
             
             {/* GUION 1: La Regla del 3 */}
             {(selectedScriptCategory === 'todos' || selectedScriptCategory === 'habitos' || selectedScriptCategory === 'viral') && (
-              <div className="p-5 rounded-2xl bg-[#090909] border border-white/10 hover:border-pink-500/40 transition-all flex flex-col justify-between space-y-4 relative group shadow-xl">
+              <div className="p-5 rounded-2xl bg-[#090909] border border-white/10 hover:border-lime-500/40 transition-all flex flex-col justify-between space-y-4 relative group shadow-xl">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[8px] font-mono font-bold uppercase">
@@ -2461,7 +2436,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
                   {/* Estructura del Guión */}
                   <div className="space-y-2 text-[10px] font-mono bg-white/[0.02] border border-white/5 p-3 rounded-xl">
-                    <div className="text-pink-300 font-bold">
+                    <div className="text-lime-300 font-bold">
                       <span className="text-white/40 block text-[7.5px] uppercase">0:00 - 0:03 ⚡ Gancho Visual:</span>
                       "La mayoría fracasa porque confunde la emoción del primer día con el proceso real de cambiar de vida."
                     </div>
@@ -2504,7 +2479,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
                   <button
                     onClick={() => onAskBot("@ReelArchitect Ajusta el guión 'La Regla del 3' para enfocarlo 100% en captar alumnos para mi asesoría personalizada de entrenamiento híbrido de @tsteam.fit.")}
-                    className="p-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                    className="p-2 rounded-xl bg-lime-500/10 hover:bg-lime-500/20 text-lime-300 border border-lime-500/30"
                     title="Pedir variante a ReelArchitect"
                   >
                     <Sparkles size={13} />
@@ -2530,7 +2505,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
                   {/* Estructura del Guión */}
                   <div className="space-y-2 text-[10px] font-mono bg-white/[0.02] border border-white/5 p-3 rounded-xl">
-                    <div className="text-pink-300 font-bold">
+                    <div className="text-lime-300 font-bold">
                       <span className="text-white/40 block text-[7.5px] uppercase">0:00 - 0:03 ⚡ Gancho Visual:</span>
                       "Te dijeron que correr te hacía perder masa muscular. Te mintieron para venderte rutinas aburridas."
                     </div>
@@ -2573,7 +2548,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
                   <button
                     onClick={() => onAskBot("@ReelArchitect Adapta el guión de Atleta Híbrido para crear un Reel de demostración práctica en el gimnasio explicando cómo no sobrecargar las rodillas.")}
-                    className="p-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                    className="p-2 rounded-xl bg-lime-500/10 hover:bg-lime-500/20 text-lime-300 border border-lime-500/30"
                     title="Pedir variante a ReelArchitect"
                   >
                     <Sparkles size={13} />
@@ -2584,10 +2559,10 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
             {/* GUION 3: Ecosistema para Coaches */}
             {(selectedScriptCategory === 'todos' || selectedScriptCategory === 'coaches') && (
-              <div className="p-5 rounded-2xl bg-[#090909] border border-white/10 hover:border-purple-500/40 transition-all flex flex-col justify-between space-y-4 relative group shadow-xl">
+              <div className="p-5 rounded-2xl bg-[#090909] border border-white/10 hover:border-lime-500/40 transition-all flex flex-col justify-between space-y-4 relative group shadow-xl">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[8px] font-mono font-bold uppercase">
+                    <span className="px-2.5 py-0.5 rounded bg-lime-500/20 text-lime-300 border border-lime-500/30 text-[8px] font-mono font-bold uppercase">
                       💼 Ecosistema Coaches
                     </span>
                     <span className="text-[8.5px] font-mono text-white/40">Duración: 30s</span>
@@ -2599,7 +2574,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
                   {/* Estructura del Guión */}
                   <div className="space-y-2 text-[10px] font-mono bg-white/[0.02] border border-white/5 p-3 rounded-xl">
-                    <div className="text-pink-300 font-bold">
+                    <div className="text-lime-300 font-bold">
                       <span className="text-white/40 block text-[7.5px] uppercase">0:00 - 0:03 ⚡ Gancho Visual:</span>
                       "Si pasas más de 3 horas al día respondiendo WhatsApp a tus alumnos, no tienes un negocio, tienes una jaula."
                     </div>
@@ -2642,7 +2617,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
                   <button
                     onClick={() => onAskBot("@ReelArchitect Diseña un guión para convencer a otros entrenadores personales de usar la plataforma de TJ Fitlab para gestionar sus alumnos.")}
-                    className="p-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                    className="p-2 rounded-xl bg-lime-500/10 hover:bg-lime-500/20 text-lime-300 border border-lime-500/30"
                     title="Pedir variante a ReelArchitect"
                   >
                     <Sparkles size={13} />
@@ -2769,9 +2744,9 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
           {/* BARRA DE PROGRESO DE ESCANEO PROFUNDO */}
           {isDeepScanningUnfollowers && (
-            <div className="p-4 rounded-2xl bg-[#140E1B] border border-pink-500/30 space-y-2 animate-in fade-in">
+            <div className="p-4 rounded-2xl bg-[#140E1B] border border-lime-500/30 space-y-2 animate-in fade-in">
               <div className="flex justify-between items-center text-[10px] font-mono">
-                <span className="text-pink-300 font-bold flex items-center gap-2">
+                <span className="text-lime-300 font-bold flex items-center gap-2">
                   <RefreshCw size={13} className="animate-spin text-[#CCFF00]" />
                   {deepScanStep}
                 </span>
@@ -2779,7 +2754,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
               </div>
               <div className="h-2 bg-black/60 rounded-full overflow-hidden border border-white/10">
                 <div 
-                  className="h-full bg-gradient-to-r from-pink-500 via-[#CCFF00] to-green-400 transition-all duration-300 rounded-full"
+                  className="h-full bg-gradient-to-r from-lime-500 via-[#CCFF00] to-green-400 transition-all duration-300 rounded-full"
                   style={{ width: `${deepScanProgress}%` }}
                 />
               </div>
@@ -2937,7 +2912,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                         : acc.tipo === 'inactivo'
                         ? 'bg-amber-500/10 text-amber-300 border-amber-500/20'
                         : acc.tipo === 'marca_bot'
-                        ? 'bg-purple-500/10 text-purple-300 border-purple-500/20'
+                        ? 'bg-lime-500/10 text-lime-300 border-lime-500/20'
                         : 'bg-red-500/10 text-red-300 border-red-500/20'
                     }`}>
                       {acc.unfollowed ? '✓ Purga lista' : acc.tipo === 'inactivo' ? '⚠️ Inactivo' : acc.tipo === 'marca_bot' ? '🏢 Marca/Bot' : '❌ No te sigue'}
@@ -3003,7 +2978,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                   <DollarSign size={10} />
                   Monetización SaaS: €240 - €480/año por Coach
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[8px] font-mono font-bold flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-lime-500/20 text-lime-300 border border-lime-500/30 text-[8px] font-mono font-bold flex items-center gap-1">
                   <Crosshair size={10} />
                   Target: 500 a 5.000 seguidores
                 </span>
@@ -3084,10 +3059,10 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
 
                 <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/5 space-y-1 relative overflow-hidden">
                   <div className="text-[8px] font-black uppercase tracking-widest text-white/40">Meta Alta (25 Coaches)</div>
-                  <div className="text-lg md:text-xl font-black text-purple-300 font-mono">€6.000 <span className="text-[10px] text-white/40 font-normal">/año</span></div>
-                  <div className="text-[8px] text-purple-400/60 font-mono">€500/mes recurrente</div>
+                  <div className="text-lg md:text-xl font-black text-lime-300 font-mono">€6.000 <span className="text-[10px] text-white/40 font-normal">/año</span></div>
+                  <div className="text-[8px] text-lime-400/60 font-mono">€500/mes recurrente</div>
                   <div className="w-full bg-white/10 h-1 rounded-full mt-2 overflow-hidden">
-                    <div className="bg-purple-400 h-full w-[65%]"></div>
+                    <div className="bg-lime-400 h-full w-[65%]"></div>
                   </div>
                 </div>
 
@@ -3313,7 +3288,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                               href={coach.canal === 'TikTok' ? `https://tiktok.com/@${coach.username}` : `https://instagram.com/${coach.username}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[10px] text-pink-400 hover:underline flex items-center gap-1 font-mono"
+                              className="text-[10px] text-lime-400 hover:underline flex items-center gap-1 font-mono"
                             >
                               <span>@{coach.username}</span>
                               <ExternalLink size={9} />
@@ -3327,7 +3302,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                       </div>
 
                       <div className="flex flex-col items-end gap-1">
-                        <span className="px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                        <span className="px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono bg-lime-500/20 text-lime-300 border border-lime-500/30">
                           {coach.especialidad.split('&')[0]}
                         </span>
                         <span className="px-2 py-0.5 rounded text-[7.5px] font-black uppercase font-mono bg-red-500/20 text-red-300 border border-red-500/30">
@@ -3407,6 +3382,10 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
         </div>
       )}
 
+          </div>
+        </main>
+      </div>
+
       {/* MODAL MULTI-CANAL DE CONTACTO & GUIONES DE VENTA (@COACHSCOUT) */}
       {selectedCoachForDm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4 animate-in">
@@ -3429,11 +3408,11 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-black uppercase tracking-wider text-white truncate">{selectedCoachForDm.nombre}</h3>
-                  <span className="text-[8px] bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded font-mono uppercase shrink-0">
+                  <span className="text-[8px] bg-lime-500/20 text-lime-300 px-2 py-0.5 rounded font-mono uppercase shrink-0">
                     {selectedCoachForDm.especialidad}
                   </span>
                 </div>
-                <p className="text-[10px] text-pink-400 font-mono">
+                <p className="text-[10px] text-lime-400 font-mono">
                   @{selectedCoachForDm.username} &bull; {selectedCoachForDm.seguidores.toLocaleString()} seg &bull; {selectedCoachForDm.ubicacion}
                 </p>
                 <div className="flex items-center gap-2 mt-1 text-[8.5px] font-mono text-white/50">
@@ -3474,7 +3453,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                 onClick={() => setContactMethodTab('email')}
                 className={`flex-1 py-2 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
                   contactMethodTab === 'email'
-                    ? 'bg-purple-600 text-white shadow-[0_0_10px_rgba(147,51,234,0.4)]'
+                    ? 'bg-lime-600 text-white shadow-[0_0_10px_rgba(147,51,234,0.4)]'
                     : 'text-white/60 hover:text-white'
                 }`}
               >
@@ -3518,7 +3497,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     href={`https://ig.me/m/${selectedCoachForDm.username}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full sm:flex-1 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-black text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-pink-500/20"
+                    className="w-full sm:flex-1 py-3 rounded-xl bg-gradient-to-r from-lime-500 to-lime-600 hover:from-lime-400 hover:to-lime-500 text-white font-black text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-lime-500/20"
                   >
                     <Send size={12} />
                     <span>Abrir Chat en Instagram</span>
@@ -3572,16 +3551,16 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
               <div className="space-y-3 mb-5 animate-in fade-in">
                 <div className="flex justify-between items-center text-[8.5px] font-mono text-white/40 uppercase">
                   <span>Plantilla de Cold Email B2B:</span>
-                  <span className="text-purple-300">Open-Rate Superior al 65%</span>
+                  <span className="text-lime-300">Open-Rate Superior al 65%</span>
                 </div>
 
-                <div className="p-4 rounded-xl bg-purple-950/20 border border-purple-500/30 space-y-2 text-xs font-sans text-white/90">
-                  <div className="border-b border-purple-500/20 pb-2">
-                    <span className="text-[8px] uppercase tracking-wider text-purple-300 font-bold font-mono block">Asunto:</span>
+                <div className="p-4 rounded-xl bg-lime-950/20 border border-lime-500/30 space-y-2 text-xs font-sans text-white/90">
+                  <div className="border-b border-lime-500/20 pb-2">
+                    <span className="text-[8px] uppercase tracking-wider text-lime-300 font-bold font-mono block">Asunto:</span>
                     <p className="font-bold text-white">{selectedCoachForDm.emailSugerido?.asunto || 'Propuesta de software para tus asesorías'}</p>
                   </div>
                   <div>
-                    <span className="text-[8px] uppercase tracking-wider text-purple-300 font-bold font-mono block mb-1">Cuerpo del Email:</span>
+                    <span className="text-[8px] uppercase tracking-wider text-lime-300 font-bold font-mono block mb-1">Cuerpo del Email:</span>
                     <p className="whitespace-pre-line text-white/80 leading-relaxed">
                       {selectedCoachForDm.emailSugerido?.cuerpo || selectedCoachForDm.dmSugerido}
                     </p>
@@ -3598,13 +3577,13 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     }}
                     className="w-full sm:flex-1 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-black text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border border-white/10"
                   >
-                    {copiedContentType === 'email' ? <Check size={12} className="text-purple-400" /> : <Copy size={12} />}
+                    {copiedContentType === 'email' ? <Check size={12} className="text-lime-400" /> : <Copy size={12} />}
                     <span>{copiedContentType === 'email' ? '¡Email Copiado!' : 'Copiar Asunto y Cuerpo'}</span>
                   </button>
 
                   <a
                     href={`mailto:?subject=${encodeURIComponent(selectedCoachForDm.emailSugerido?.asunto || '')}&body=${encodeURIComponent(selectedCoachForDm.emailSugerido?.cuerpo || '')}`}
-                    className="w-full sm:flex-1 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-purple-600/30"
+                    className="w-full sm:flex-1 py-3 rounded-xl bg-lime-600 hover:bg-lime-500 text-white font-black text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-lime-600/30"
                   >
                     <Mail size={12} />
                     <span>Abrir en Cliente de Correo</span>
@@ -3841,7 +3820,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
             {/* Header del Reproductor */}
             <div className="p-3.5 border-b border-white/10 bg-black/80 flex items-center justify-between z-10">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 p-[1.5px]">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-yellow-400 via-lime-500 to-lime-600 p-[1.5px]">
                   <img src="/avatars/instaanalyst.png" alt="" className="w-full h-full rounded-full object-cover" />
                 </div>
                 <div>
@@ -3855,7 +3834,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                   href={previewVideoModal.permalink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-2 py-1 rounded bg-pink-500/20 text-pink-300 hover:bg-pink-500 hover:text-white text-[8px] font-mono font-bold flex items-center gap-1 transition-all"
+                  className="px-2 py-1 rounded bg-lime-500/20 text-lime-300 hover:bg-lime-500 hover:text-white text-[8px] font-mono font-bold flex items-center gap-1 transition-all"
                 >
                   <span>Abrir App</span>
                   <ExternalLink size={9} />
@@ -3917,7 +3896,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     </div>
 
                     <div className="flex flex-col items-center">
-                      <div className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md text-blue-400 flex items-center justify-center border border-white/10">
+                      <div className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md text-emerald-400 flex items-center justify-center border border-white/10">
                         <MessageCircle size={14} />
                       </div>
                       <span className="text-[8px] text-white font-mono mt-0.5">{previewVideoModal.commentsCount}</span>
@@ -3931,7 +3910,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     </div>
 
                     <div className="flex flex-col items-center">
-                      <div className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md text-pink-400 flex items-center justify-center border border-white/10">
+                      <div className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md text-lime-400 flex items-center justify-center border border-white/10">
                         <Share2 size={14} />
                       </div>
                       <span className="text-[8px] text-white font-mono mt-0.5">{previewVideoModal.sharesCount}</span>
@@ -4209,7 +4188,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs md:text-sm font-black uppercase tracking-wider text-white">Ficha de Rendimiento 360°</h3>
-                    <span className="px-2 py-0.5 rounded bg-pink-500/20 text-pink-300 text-[8px] font-mono font-bold">
+                    <span className="px-2 py-0.5 rounded bg-lime-500/20 text-lime-300 text-[8px] font-mono font-bold">
                       {selectedMediaForDetails.mediaType === 'VIDEO' ? 'REEL' : selectedMediaForDetails.mediaType === 'CAROUSEL_ALBUM' ? 'CARRUSEL' : 'POST'}
                     </span>
                   </div>
@@ -4224,7 +4203,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                   href={selectedMediaForDetails.permalink} 
                   target="_blank" 
                   rel="noopener noreferrer"
-                  className="px-2.5 py-1.5 rounded-lg bg-pink-500/10 text-pink-300 hover:text-white hover:bg-pink-500/20 text-[9px] font-mono font-bold flex items-center gap-1 border border-pink-500/20"
+                  className="px-2.5 py-1.5 rounded-lg bg-lime-500/10 text-lime-300 hover:text-white hover:bg-lime-500/20 text-[9px] font-mono font-bold flex items-center gap-1 border border-lime-500/20"
                 >
                   <span>Ver en Instagram</span>
                   <ExternalLink size={10} />
@@ -4284,7 +4263,7 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                   <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5">
                     <div className="flex justify-between items-center text-white/40 mb-1">
                       <span>Comentarios</span>
-                      <MessageCircle size={12} className="text-blue-400" />
+                      <MessageCircle size={12} className="text-emerald-400" />
                     </div>
                     <div className="text-lg font-black text-white">{selectedMediaForDetails.commentsCount}</div>
                     <span className="text-[7.5px] text-white/30">Debates y respuestas</span>
@@ -4299,13 +4278,13 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
                     <span className="text-[7.5px] text-[#CCFF00]/60">Save Ratio: {selectedMediaForDetails.likeCount > 0 ? ((selectedMediaForDetails.savedCount / selectedMediaForDetails.likeCount) * 100).toFixed(0) : 0}%</span>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-pink-500/5 border border-pink-500/20">
-                    <div className="flex justify-between items-center text-pink-400/70 mb-1">
+                  <div className="p-3 rounded-xl bg-lime-500/5 border border-lime-500/20">
+                    <div className="flex justify-between items-center text-lime-400/70 mb-1">
                       <span>Compartidos</span>
-                      <Share2 size={12} className="text-pink-400" />
+                      <Share2 size={12} className="text-lime-400" />
                     </div>
-                    <div className="text-lg font-black text-pink-300">{selectedMediaForDetails.sharesCount}</div>
-                    <span className="text-[7.5px] text-pink-400/60">Difusión orgánica</span>
+                    <div className="text-lg font-black text-lime-300">{selectedMediaForDetails.sharesCount}</div>
+                    <span className="text-[7.5px] text-lime-400/60">Difusión orgánica</span>
                   </div>
                 </div>
               </div>
@@ -4369,5 +4348,6 @@ Devuelve ÚNICAMENTE un array JSON válido con la siguiente estructura (sin text
       )}
 
     </div>
+    </CrmLiveContext.Provider>
   );
 };
